@@ -1,0 +1,200 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, study stream, streak stats, and theme preference",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "email": { "type": "string", "description": "User email" },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL" },
+        "studyStream": { "type": "string", "description": "Study stream or subjects" },
+        "dailyGoalHours": { "type": "integer", "description": "Daily focus goal in hours" },
+        "totalFocusMinutes": { "type": "integer", "description": "Cumulative focus minutes" },
+        "streakDays": { "type": "integer", "description": "Current study streak in days" },
+        "selectedTheme": {
+          "type": "string",
+          "enum": ["RAINY", "SUMMER", "RIVER", "NATURE", "SNOW", "CLOUD", "HIMA", "SAKURA_FLOWER", "ZEN_TEMPLE", "FOREST", "RAINY_ZEN", "MIDNIGHT_AURORA", "MATCHA_MIST", "WARM_SUNSET"]
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "studyStream", "dailyGoalHours", "totalFocusMinutes", "streakDays", "selectedTheme", "createdAt", "updatedAt"]
+    },
+    "FocusSessionLog": {
+      "title": "FocusSessionLog",
+      "description": "Completed Pomodoro or deep focus session record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "mode": { "type": "string", "enum": ["FOCUS", "DEEP_FOCUS", "SHORT_BREAK", "LONG_BREAK", "CUSTOM"] },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "durationMinutes", "mode", "completedAt"]
+    },
+    "FlashcardDeck": {
+      "title": "FlashcardDeck",
+      "description": "Flashcard deck metadata",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "cardCount": { "type": "integer" },
+        "masteredCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "subject", "cardCount", "masteredCount", "createdAt", "updatedAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Individual flashcard item with mastery progress",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deckId": { "type": "string" },
+        "front": { "type": "string" },
+        "back": { "type": "string" },
+        "masteryLevel": { "type": "integer" },
+        "reviewCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deckId", "front", "back", "masteryLevel", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "StudyBlock": {
+      "title": "StudyBlock",
+      "description": "Scheduled study block in daily/weekly timetable",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "dayOfWeek": { "type": "integer" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "completed": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "subject", "dayOfWeek", "startTime", "endTime", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "StudyFileItem": {
+      "title": "StudyFileItem",
+      "description": "Study material reference for past papers, model papers, tutes, or custom folders",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["PAST_PAPERS", "MODEL_PAPERS", "TUTES", "CUSTOM"] },
+        "folderName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "uriString": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "starred": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "folderName", "mimeType", "uriString", "sizeBytes", "starred", "createdAt", "updatedAt"]
+    },
+    "StudyRoom": {
+      "title": "StudyRoom",
+      "description": "Collaborative study room with shared timer and member list",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string" },
+        "name": { "type": "string" },
+        "subjectGoal": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "timerSyncMode": { "type": "string", "enum": ["HOST_SYNC", "COLLABORATIVE"] },
+        "timerRunning": { "type": "boolean" },
+        "timerDurationMinutes": { "type": "integer" },
+        "timerRemainingSeconds": { "type": "integer" },
+        "timerMode": { "type": "string", "enum": ["FOCUS", "BREAK"] },
+        "timerEndEpochMs": { "type": "integer", "description": "Target UTC epoch millis when running countdown hits 0" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomCode", "name", "subjectGoal", "hostUid", "hostName", "timerSyncMode", "timerRunning", "timerDurationMinutes", "timerRemainingSeconds", "memberUids", "createdAt", "updatedAt"]
+    },
+    "RoomParticipant": {
+      "title": "RoomParticipant",
+      "description": "Active participant state inside a study room",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "status": { "type": "string", "enum": ["FOCUSING", "ON_BREAK", "READY", "REVIEWING"] },
+        "currentSubject": { "type": "string" },
+        "online": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "uid", "displayName", "status", "currentSubject", "memberUids", "joinedAt", "updatedAt"]
+    },
+    "RoomActivity": {
+      "title": "RoomActivity",
+      "description": "Live activity feed message in a study room",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "uid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["JOIN", "FOCUS", "BREAK", "NUDGE", "NOTE"] },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "uid", "authorName", "message", "type", "memberUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and study statistics"
+    },
+    "/users/{userId}/focus_logs/{logId}": {
+      "schema": { "$ref": "#/entities/FocusSessionLog" },
+      "description": "User focus session logs"
+    },
+    "/users/{userId}/decks/{deckId}": {
+      "schema": { "$ref": "#/entities/FlashcardDeck" },
+      "description": "User flashcard decks"
+    },
+    "/users/{userId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "User flashcards"
+    },
+    "/users/{userId}/study_blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/StudyBlock" },
+      "description": "User study timetable blocks"
+    },
+    "/users/{userId}/study_files/{fileId}": {
+      "schema": { "$ref": "#/entities/StudyFileItem" },
+      "description": "User study files and folders metadata"
+    },
+    "/study_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/StudyRoom" },
+      "description": "Collaborative study rooms keyed by room code"
+    },
+    "/study_rooms/{roomId}/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/RoomParticipant" },
+      "description": "Study room participants"
+    },
+    "/study_rooms/{roomId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/RoomActivity" },
+      "description": "Study room activity feed"
+    }
+  }
+}

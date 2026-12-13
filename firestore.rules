@@ -1,0 +1,363 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.studyStream is string && data.studyStream.size() <= 120 &&
+             data.dailyGoalHours is int && data.dailyGoalHours >= 1 && data.dailyGoalHours <= 24 &&
+             data.totalFocusMinutes is int && data.totalFocusMinutes >= 0 && data.totalFocusMinutes <= 10000000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.selectedTheme in ['RAINY', 'SUMMER', 'RIVER', 'NATURE', 'SNOW', 'CLOUD', 'HIMA', 'SAKURA_FLOWER', 'ZEN_TEMPLE', 'FOREST', 'RAINY_ZEN', 'MIDNIGHT_AURORA', 'MATCHA_MIST', 'WARM_SUNSET'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFocusLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+             data.mode in ['FOCUS', 'DEEP_FOCUS', 'SHORT_BREAK', 'LONG_BREAK', 'CUSTOM'] &&
+             isValidTimestamp(data.completedAt);
+    }
+
+    function isValidDeck(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.cardCount is int && data.cardCount >= 0 && data.cardCount <= 10000 &&
+             data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 10000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFlashcard(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deckId is string && data.deckId.size() >= 1 && data.deckId.size() <= 128 &&
+             data.front is string && data.front.size() >= 1 && data.front.size() <= 500 &&
+             data.back is string && data.back.size() >= 1 && data.back.size() <= 1500 &&
+             data.masteryLevel is int && data.masteryLevel >= 0 && data.masteryLevel <= 5 &&
+             data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudyBlock(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.dayOfWeek is int && data.dayOfWeek >= 1 && data.dayOfWeek <= 7 &&
+             data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 10 &&
+             data.endTime is string && data.endTime.size() >= 4 && data.endTime.size() <= 10 &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.completed is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudyFile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category in ['PAST_PAPERS', 'MODEL_PAPERS', 'TUTES', 'CUSTOM'] &&
+             data.folderName is string && data.folderName.size() >= 1 && data.folderName.size() <= 80 &&
+             data.mimeType is string && data.mimeType.size() <= 120 &&
+             data.uriString is string && data.uriString.size() <= 1000 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 2000000000 &&
+             data.starred is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudyRoom(data, roomId) {
+      return data.roomCode is string && data.roomCode == roomId && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.subjectGoal is string && data.subjectGoal.size() >= 1 && data.subjectGoal.size() <= 80 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+             data.timerSyncMode in ['HOST_SYNC', 'COLLABORATIVE'] &&
+             data.timerRunning is bool &&
+             data.timerDurationMinutes is int && data.timerDurationMinutes >= 1 && data.timerDurationMinutes <= 180 &&
+             data.timerRemainingSeconds is int && data.timerRemainingSeconds >= 0 && data.timerRemainingSeconds <= 10800 &&
+             (!('timerMode' in data) || data.timerMode in ['FOCUS', 'BREAK']) &&
+             (!('timerEndEpochMs' in data) || data.timerEndEpochMs == null || (data.timerEndEpochMs is int && data.timerEndEpochMs >= 0 && data.timerEndEpochMs <= 4102444800000)) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+             data.memberUids[0] is string &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomParticipant(data, roomId, participantId) {
+      return data.roomId is string && data.roomId == roomId &&
+             data.uid is string && data.uid == participantId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.status in ['FOCUSING', 'ON_BREAK', 'READY', 'REVIEWING'] &&
+             data.currentSubject is string && data.currentSubject.size() >= 1 && data.currentSubject.size() <= 80 &&
+             (!('online' in data) || data.online is bool) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+             data.memberUids[0] is string &&
+             isValidTimestamp(data.joinedAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomActivity(data, roomId) {
+      return data.roomId is string && data.roomId == roomId &&
+             data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+             data.type in ['JOIN', 'FOCUS', 'BREAK', 'NUDGE', 'NOTE'] &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+             data.memberUids[0] is string &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'studyStream', 'dailyGoalHours', 'totalFocusMinutes', 'streakDays', 'selectedTheme', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'studyStream', 'dailyGoalHours', 'totalFocusMinutes', 'streakDays', 'selectedTheme', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'studyStream', 'dailyGoalHours', 'totalFocusMinutes', 'streakDays', 'selectedTheme', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /focus_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'subject', 'durationMinutes', 'mode', 'completedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'subject', 'durationMinutes', 'mode', 'completedAt']) &&
+                         isValidFocusLog(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /decks/{deckId} {
+        allow get: if isOwner(userId) && isValidId(deckId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(deckId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'subject', 'cardCount', 'masteredCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'subject', 'cardCount', 'masteredCount', 'createdAt', 'updatedAt']) &&
+                         isValidDeck(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(deckId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidDeck(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'cardCount', 'masteredCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(deckId);
+      }
+
+      match /flashcards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'deckId', 'front', 'back', 'masteryLevel', 'reviewCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'deckId', 'front', 'back', 'masteryLevel', 'reviewCount', 'createdAt', 'updatedAt']) &&
+                         isValidFlashcard(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidFlashcard(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['deckId', 'front', 'back', 'masteryLevel', 'reviewCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      match /study_blocks/{blockId} {
+        allow get: if isOwner(userId) && isValidId(blockId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(blockId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'subject', 'dayOfWeek', 'startTime', 'endTime', 'priority', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'subject', 'dayOfWeek', 'startTime', 'endTime', 'priority', 'completed', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidStudyBlock(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(blockId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidStudyBlock(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'dayOfWeek', 'startTime', 'endTime', 'priority', 'completed', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(blockId);
+      }
+
+      match /study_files/{fileId} {
+        allow get: if isOwner(userId) && isValidId(fileId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(fileId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'folderName', 'mimeType', 'uriString', 'sizeBytes', 'starred', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'folderName', 'mimeType', 'uriString', 'sizeBytes', 'starred', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidStudyFile(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(fileId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidStudyFile(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'folderName', 'mimeType', 'uriString', 'sizeBytes', 'starred', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(fileId);
+      }
+    }
+
+    match /study_rooms/{roomId} {
+      // Room document ID is the invite code; contains no PII (no email/phone).
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['roomCode', 'name', 'subjectGoal', 'hostUid', 'hostName', 'timerSyncMode', 'timerRunning', 'timerDurationMinutes', 'timerRemainingSeconds', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['roomCode', 'name', 'subjectGoal', 'hostUid', 'hostName', 'timerSyncMode', 'timerRunning', 'timerDurationMinutes', 'timerRemainingSeconds', 'timerMode', 'timerEndEpochMs', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       isValidStudyRoom(incoming(), roomId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().hostName == existing().hostName &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidStudyRoom(incoming(), roomId) && (
+                         // Action 1: Join room by code
+                         (!(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+                         // Action 2: Leave room (non-host)
+                         (request.auth.uid in existing().memberUids &&
+                          request.auth.uid != existing().hostUid &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+                         // Action 3: Sync shared timer / room goal (host or collaborative member)
+                         ((request.auth.uid == existing().hostUid ||
+                           (existing().timerSyncMode == 'COLLABORATIVE' && request.auth.uid in existing().memberUids)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['timerRunning', 'timerDurationMinutes', 'timerRemainingSeconds', 'timerMode', 'timerEndEpochMs', 'timerSyncMode', 'subjectGoal', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostUid == request.auth.uid;
+
+      match /participants/{participantId} {
+        allow get: if isSignedIn() && isValidId(participantId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(participantId) &&
+                         request.auth.uid == participantId &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['roomId', 'uid', 'displayName', 'status', 'currentSubject', 'memberUids', 'joinedAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['roomId', 'uid', 'displayName', 'status', 'currentSubject', 'online', 'memberUids', 'joinedAt', 'updatedAt']) &&
+                         isValidRoomParticipant(incoming(), roomId, participantId) &&
+                         existsAfter(/databases/$(database)/documents/study_rooms/$(roomId)) &&
+                         request.auth.uid in getAfter(/databases/$(database)/documents/study_rooms/$(roomId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(participantId) &&
+                         incoming().roomId == existing().roomId &&
+                         incoming().uid == existing().uid &&
+                         incoming().joinedAt == existing().joinedAt &&
+                         isValidRoomParticipant(incoming(), roomId, participantId) && (
+                           // Own status/subject update
+                           (request.auth.uid == participantId &&
+                            request.auth.uid in existing().memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'status', 'currentSubject', 'online', 'memberUids', 'updatedAt'])) ||
+                           // Joining member propagates memberUids to existing room participant docs
+                           (!(request.auth.uid in existing().memberUids) &&
+                            request.auth.uid in incoming().memberUids &&
+                            incoming().memberUids.hasAll(existing().memberUids) &&
+                            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                            request.auth.uid in getAfter(/databases/$(database)/documents/study_rooms/$(roomId)).data.memberUids) ||
+                           // Leaving member removes their uid from existing room participant docs
+                           (request.auth.uid in existing().memberUids &&
+                            request.auth.uid != participantId &&
+                            !(request.auth.uid in incoming().memberUids) &&
+                            existing().memberUids.hasAll(incoming().memberUids) &&
+                            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                            !(request.auth.uid in getAfter(/databases/$(database)/documents/study_rooms/$(roomId)).data.memberUids))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(participantId) && (
+          request.auth.uid == participantId ||
+          get(/databases/$(database)/documents/study_rooms/$(roomId)).data.hostUid == request.auth.uid
+        );
+      }
+
+      match /activities/{activityId} {
+        allow get: if isSignedIn() && isValidId(activityId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(activityId) &&
+                         incoming().uid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['roomId', 'uid', 'authorName', 'message', 'type', 'memberUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['roomId', 'uid', 'authorName', 'message', 'type', 'memberUids', 'createdAt']) &&
+                         isValidRoomActivity(incoming(), roomId) &&
+                         existsAfter(/databases/$(database)/documents/study_rooms/$(roomId)) &&
+                         request.auth.uid in getAfter(/databases/$(database)/documents/study_rooms/$(roomId)).data.memberUids;
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(activityId) && (
+          existing().uid == request.auth.uid ||
+          get(/databases/$(database)/documents/study_rooms/$(roomId)).data.hostUid == request.auth.uid
+        );
+      }
+    }
+  }
+}

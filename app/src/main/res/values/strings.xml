@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">RainyFocus</string>
+    <string name="app_tagline">Calm glassmorphic study &amp; deep focus space</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="continue_as_guest">Continue as Guest</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="guest_mode_label">Guest Mode</string>
+    <string name="link_google_account">Link / Sign In with Google</string>
+    <string name="sign_out_switch">Sign Out / Switch Account</string>
+    <string name="nav_focus">Focus</string>
+    <string name="nav_cards">Cards</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_sounds">Sounds</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_ai">AI Tutor</string>
+    <string name="nav_rooms">Rooms</string>
+    <string name="nav_profile">Profile</string>
+</resources>

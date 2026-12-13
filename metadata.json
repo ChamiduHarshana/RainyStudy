@@ -1,0 +1,6 @@
+{
+  "name": "RainyFocus",
+  "description": "A frosted-glass study and focus Android app featuring a Pomodoro timer, 3D flashcards, study timetable, ambient soundscape mixer, study file manager, BYO-key Gemini AI tutor, and collaborative study rooms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
