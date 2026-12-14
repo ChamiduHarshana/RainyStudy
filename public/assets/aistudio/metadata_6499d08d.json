@@ -1,0 +1,6 @@
+{
+  "name": "RainyFocus",
+  "description": "Official launch site for RainyFocus — calm student focus timer, 10 mixable nature themes, live study rooms, Multimodal Gemini AI tutor in Sinhala, English, and Singlish, and study material manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

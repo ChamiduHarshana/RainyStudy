@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RainyFocus — Sakura Calm Student Focus &amp; AI Study Suite</title>
+    <meta
+      name="description"
+      content="Official launch site for RainyFocus v1.0.0 by Chamidu Harshana (xCHAMi STUDIO) — calm student focus app for Android featuring Horizon Sun/Moon Pomodoro, 10 mixable nature atmospheres, Live Study Rooms, Multimodal Gemini AI Tutor in Sinhala, English, and Singlish, flashcards, and Past/Model Paper organization."
+    />
+    <meta name="author" content="Chamidu Harshana · xCHAMi STUDIO" />
+    <meta property="og:title" content="RainyFocus — Calm Student Focus &amp; AI Study Suite" />
+    <meta
+      property="og:description"
+      content="Presented by xCHAMi STUDIO and developed by Chamidu Harshana. Stay focused with Horizon Sun/Moon Pomodoro, 10 mixable nature atmospheres, live peer study rooms, and a Gemini AI tutor supporting Sinhala, English, and Singlish."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#090712" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-cycle-theme="sakura-twilight">
+    <!-- Ambient Neon + Sakura Glow Layer, Side Sunset, Flowing River & Falling Petals -->
+    <div class="ambient-stage" aria-hidden="true">
+      <div class="ambient-orb orb-primary"></div>
+      <div class="ambient-orb orb-secondary"></div>
+      <div class="ambient-orb orb-tertiary"></div>
+
+      <!-- Setting Sun (Sunset) on the Right Horizon -->
+      <div class="sunset-backdrop">
+        <div class="sunset-rays"></div>
+        <div class="sunset-halo"></div>
+        <div class="sunset-disc"></div>
+      </div>
+
+      <!-- Flowing River Across Background Horizon -->
+      <div class="river-backdrop">
+        <svg
+          class="river-silhouette-svg"
+          viewBox="0 0 1440 120"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0 98 Q 180 68 380 88 T 760 80 T 1120 72 Q 1300 62 1440 90 L1440 120 L0 120 Z"
+            fill="rgba(12, 8, 24, 0.78)"
+          />
+          <path
+            d="M1180 96 L1186 58 M1224 96 L1218 58 M1168 58 L1236 58 M1174 68 L1230 68"
+            stroke="rgba(18, 12, 34, 0.85)"
+            stroke-width="3.5"
+            stroke-linecap="round"
+          />
+        </svg>
+
+        <div class="river-water-surface">
+          <div class="sunset-water-reflection"></div>
+          <svg
+            class="river-wave river-wave-back"
+            viewBox="0 0 1440 120"
+            preserveAspectRatio="none"
+          >
+            <path
+              d="M0 44 Q 120 28 240 44 T 480 44 T 720 44 T 960 44 T 1200 44 T 1440 44 L1440 120 L0 120 Z"
+            />
+          </svg>
+          <svg
+            class="river-wave river-wave-mid"
+            viewBox="0 0 1440 120"
+            preserveAspectRatio="none"
+          >
+            <path
+              d="M0 58 Q 180 42 360 58 T 720 58 T 1080 58 T 1440 58 L1440 120 L0 120 Z"
+            />
+          </svg>
+          <svg
+            class="river-wave river-wave-front"
+            viewBox="0 0 1440 120"
+            preserveAspectRatio="none"
+          >
+            <path
+              d="M0 74 Q 144 60 288 74 T 576 74 T 864 74 T 1152 74 T 1440 74 L1440 120 L0 120 Z"
+            />
+          </svg>
+          <div class="river-ripples">
+            <span class="river-ripple r1"></span>
+            <span class="river-ripple r2"></span>
+            <span class="river-ripple r3"></span>
+            <span class="river-ripple r4"></span>
+          </div>
+        </div>
+      </div>
+
+      <canvas id="sakura-canvas" class="sakura-canvas"></canvas>
+    </div>
+
+    <!-- Automated Live Multiplayer Cursors Overlay -->
+    <div id="live-cursors-layer" class="live-cursors-layer" aria-hidden="true"></div>
+
+    <!-- Artistic Right-Side Glass Audio Control (Mute/Unmute + Smooth Volume Slider) -->
+    <div
+      id="right-audio-widget"
+      class="glass-panel right-audio-widget"
+      role="region"
+      aria-label="Audio controls"
+    >
+      <button
+        type="button"
+        id="audio-mute-btn"
+        class="audio-mute-btn"
+        aria-label="Unmute background sound"
+        aria-pressed="false"
+        title="Mute / Unmute"
+      >
+        <span class="audio-orb-ring" aria-hidden="true"></span>
+        <svg
+          id="icon-sound-off"
+          class="audio-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="22" y1="9" x2="16" y2="15" />
+          <line x1="16" y1="9" x2="22" y2="15" />
+        </svg>
+        <span id="icon-sound-on" class="eq-bars" aria-hidden="true" hidden>
+          <span class="eq-bar eq-1"></span>
+          <span class="eq-bar eq-2"></span>
+          <span class="eq-bar eq-3"></span>
+          <span class="eq-bar eq-4"></span>
+        </span>
+      </button>
+
+      <div class="audio-slider-wrap">
+        <input
+          type="range"
+          id="audio-volume-slider"
+          class="audio-volume-slider"
+          min="0"
+          max="100"
+          value="30"
+          aria-label="Sound volume"
+        />
+        <span id="audio-volume-pct" class="audio-volume-pct mono tabular-nums">0%</span>
+      </div>
+    </div>
+
+    <!-- Top Navigation Bar (Strict 3-zone contract) -->
+    <header class="site-header" id="top">
+      <div class="container header-inner">
+        <a href="#top" class="brand-wordmark">RainyFocus</a>
+
+        <nav class="site-nav" aria-label="Primary sections">
+          <a href="#timer" class="nav-link">Timer</a>
+          <a href="#themes" class="nav-link">Themes</a>
+          <a href="#rooms" class="nav-link">Rooms</a>
+          <a href="#ai-tutor" class="nav-link">AI Tutor</a>
+          <a href="#creator" class="nav-link">Creator &amp; Donate</a>
+          <a href="#faq" class="nav-link">FAQ &amp; Notes</a>
+        </nav>
+
+        <div class="header-action">
+          <a
+            id="header-apk-cta"
+            href="https://github.com/rainyfocus/rainyfocus/releases/download/v1.0.0/RainyFocus-v1.0.0.apk"
+            class="btn btn-primary btn-sm"
+            data-apk-link
+            >Download APK</a
+          >
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- 1. Hero Launch Block -->
+      <section class="hero-section">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="kicker-line" data-live-id="hero.version">
+              v1.0.0 · Android Release · Presented by xCHAMi STUDIO
+            </p>
+
+            <h1 class="hero-title" data-live-id="hero.headline">
+              Serene sakura focus built for everyday student life.
+            </h1>
+
+            <p class="hero-subtitle">
+              Crafted by <strong>Chamidu Harshana</strong>—an A/L Science student in Combined Maths, Physics, and ICT—RainyFocus pairs a Horizon Sun/Moon Pomodoro timer and 10 mixable nature atmospheres with live study rooms, spaced flashcards, past-paper storage, and a Multimodal Gemini AI tutor supporting Sinhala, English, and Singlish.
+            </p>
+
+            <div class="hero-cta-row">
+              <a
+                id="hero-apk-cta"
+                href="https://github.com/rainyfocus/rainyfocus/releases/download/v1.0.0/RainyFocus-v1.0.0.apk"
+                class="btn btn-primary btn-lg"
+                data-apk-link
+              >
+                Download Android APK
+              </a>
+              <a href="#timer" class="btn btn-glass btn-lg">
+                Explore Features
+              </a>
+              <a href="#donate" class="btn btn-glass btn-lg">
+                Support Studio
+              </a>
+            </div>
+
+            <div class="hero-meta-strip">
+              <span data-live-id="hero.liveLine" data-live-label="Atmosphere Sync"
+                >Sakura Twilight atmosphere flowing live</span
+              >
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>Developed by Chamidu Harshana</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>xCHAMi STUDIO</span>
+            </div>
+
+            <nav class="hero-quick-nav" aria-label="Quick section jump links">
+              <a href="#timer" class="quick-nav-link">Timer</a>
+              <a href="#themes" class="quick-nav-link">Themes</a>
+              <a href="#rooms" class="quick-nav-link">Rooms</a>
+              <a href="#ai-tutor" class="quick-nav-link">AI Tutor</a>
+              <a href="#study-suite" class="quick-nav-link">Study Suite</a>
+              <a href="#creator" class="quick-nav-link">Creator &amp; Donate</a>
+              <a href="#faq" class="quick-nav-link">FAQ &amp; Notes</a>
+            </nav>
+          </div>
+
+          <!-- Hero Right Showcase Card: Page Photo + Japanese Sakura Twilight Highlight -->
+          <div class="glass-panel hero-showcase-card">
+            <div class="showcase-card-head">
+              <span class="showcase-title">RainyFocus · xCHAMi STUDIO</span>
+              <span class="mono neon-cyan-text" data-live-id="hero.cardStatus" data-live-label="Live Session"
+                >Sakura Night · 25:00</span
+              >
+            </div>
+
+            <div class="hero-visual-frame">
+              <div id="page-photo-frame" class="page-photo-frame">
+                <img
+                  id="page-photo-img"
+                  class="page-photo-img"
+                  src="./assets/page-photo.jpg"
+                  alt="RainyFocus sakura twilight study sanctuary showcase by Chamidu Harshana and xCHAMi STUDIO"
+                  loading="eager"
+                />
+
+                <div class="page-photo-fallback" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 360 190"
+                    class="hero-sakura-svg"
+                    role="img"
+                    aria-label="Japanese sakura twilight torii and calm sea horizon illustration"
+                  >
+                    <defs>
+                      <linearGradient id="sakuraSky" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#0b0818" />
+                        <stop offset="55%" stop-color="#221235" />
+                        <stop offset="100%" stop-color="#582248" />
+                      </linearGradient>
+                      <radialGradient id="sakuraMoonGlow" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#ffd6e7" stop-opacity="0.95" />
+                        <stop offset="50%" stop-color="#ff85b3" stop-opacity="0.35" />
+                        <stop offset="100%" stop-color="#ff85b3" stop-opacity="0" />
+                      </radialGradient>
+                    </defs>
+                    <rect width="360" height="126" fill="url(#sakuraSky)" />
+                    <circle cx="82" cy="34" r="1.3" fill="#e2e8f0" opacity="0.65" />
+                    <circle cx="290" cy="40" r="1.2" fill="#e2e8f0" opacity="0.55" />
+                    <circle cx="145" cy="24" r="1" fill="#00f7ff" opacity="0.65" />
+                    <circle cx="235" cy="78" r="46" fill="url(#sakuraMoonGlow)" />
+                    <circle cx="235" cy="78" r="17" fill="#ffe4ef" />
+                    <path
+                      d="M0 44 Q 58 58 118 42 T 192 52"
+                      fill="none"
+                      stroke="#130a1e"
+                      stroke-width="5"
+                      stroke-linecap="round"
+                    />
+                    <circle cx="64" cy="48" r="7" fill="#ff85b3" opacity="0.72" />
+                    <circle cx="96" cy="40" r="9" fill="#ffb3d1" opacity="0.78" />
+                    <circle cx="132" cy="48" r="6" fill="#ff4d9d" opacity="0.65" />
+                    <circle cx="168" cy="46" r="8" fill="#ff85b3" opacity="0.72" />
+                    <path
+                      d="M52 126 L56 96 M84 126 L80 96 M44 96 L92 96 M48 104 L88 104"
+                      stroke="#0e0918"
+                      stroke-width="3.2"
+                      stroke-linecap="round"
+                    />
+                    <rect y="126" width="360" height="64" fill="#090817" />
+                    <line x1="0" y1="126" x2="360" y2="126" stroke="rgba(255, 133, 179, 0.35)" />
+                    <ellipse cx="235" cy="142" rx="28" ry="3.5" fill="rgba(255, 133, 179, 0.3)" />
+                    <ellipse cx="235" cy="154" rx="18" ry="2.2" fill="rgba(0, 247, 255, 0.2)" />
+                  </svg>
+                  <span class="page-photo-placeholder-tag mono">./assets/page-photo.jpg</span>
+                </div>
+              </div>
+
+              <div class="hero-highlights-grid">
+                <div class="highlight-tile">
+                  <span class="highlight-label">Languages</span>
+                  <strong class="highlight-value">සිංහල · English · Singlish</strong>
+                </div>
+                <div class="highlight-tile">
+                  <span class="highlight-label">Atmospheres</span>
+                  <strong class="highlight-value" data-live-id="hero.tileTheme" data-live-label="Theme Mix"
+                    >10 Mixable Nature Themes</strong
+                  >
+                </div>
+                <div class="highlight-tile">
+                  <span class="highlight-label">Peer Rooms</span>
+                  <strong class="highlight-value">6-Char Room Codes &amp; Quiet</strong>
+                </div>
+                <div class="highlight-tile">
+                  <span class="highlight-label">Developer &amp; Studio</span>
+                  <strong class="highlight-value">Chamidu Harshana · xCHAMi STUDIO</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Horizon Sun/Moon Pomodoro Timer (Feature Card) -->
+      <section class="section" id="timer">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">01. Horizon Sun/Moon Pomodoro Timer</p>
+            <h2 class="section-title">
+              Calm focus paced by a sun and moon setting into a tranquil sea.
+            </h2>
+            <p class="section-desc">
+              Instead of stressful ticking clocks, RainyFocus visualizes every study sprint as a quiet journey across the sea horizon.
+            </p>
+          </div>
+
+          <div class="feature-split-grid">
+            <div class="glass-panel timer-visual-card">
+              <div class="visual-card-meta">
+                <span class="mono muted-text">Horizon Dial Concept</span>
+                <span class="mono neon-cyan-text tabular-nums" data-live-id="timer.badge" data-live-label="Focus Cycle"
+                  >25:00 Focus · 05:00 Break</span
+                >
+              </div>
+
+              <svg
+                viewBox="0 0 320 250"
+                class="timer-diagram-svg"
+                role="img"
+                aria-label="Diagram of RainyFocus circular progress ring and Sun/Moon sea horizon"
+              >
+                <defs>
+                  <clipPath id="horizonDialClip">
+                    <circle cx="160" cy="125" r="102" />
+                  </clipPath>
+                  <linearGradient id="horizonSky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0d0a1f" />
+                    <stop offset="60%" stop-color="#271942" />
+                    <stop offset="100%" stop-color="#8b3b67" />
+                  </linearGradient>
+                  <linearGradient id="horizonSea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#14112c" />
+                    <stop offset="100%" stop-color="#070612" />
+                  </linearGradient>
+                </defs>
+
+                <g clip-path="url(#horizonDialClip)">
+                  <rect x="58" y="23" width="204" height="128" fill="url(#horizonSky)" />
+                  <circle cx="160" cy="122" r="34" fill="rgba(255, 133, 179, 0.28)" />
+                  <circle cx="160" cy="122" r="16" fill="#ffd1e3" />
+                  <circle cx="218" cy="64" r="8" fill="#00f7ff" opacity="0.65" />
+                  <rect x="58" y="151" width="204" height="76" fill="url(#horizonSea)" />
+                  <line x1="58" y1="151" x2="262" y2="151" stroke="rgba(255, 133, 179, 0.3)" />
+                  <ellipse cx="160" cy="164" rx="26" ry="3" fill="rgba(255, 133, 179, 0.3)" />
+                </g>
+
+                <circle
+                  cx="160"
+                  cy="125"
+                  r="112"
+                  fill="none"
+                  stroke="rgba(255, 255, 255, 0.1)"
+                  stroke-width="6"
+                />
+                <circle
+                  cx="160"
+                  cy="125"
+                  r="112"
+                  fill="none"
+                  stroke="#00f7ff"
+                  stroke-width="6"
+                  stroke-linecap="round"
+                  stroke-dasharray="703.7"
+                  stroke-dashoffset="175"
+                  transform="rotate(-90 160 125)"
+                />
+                <text
+                  x="160"
+                  y="202"
+                  text-anchor="middle"
+                  fill="#f8fafc"
+                  font-family="JetBrains Mono, monospace"
+                  font-size="21"
+                  font-weight="600"
+                >
+                  18:45
+                </text>
+              </svg>
+            </div>
+
+            <div class="feature-cards-stack">
+              <article class="glass-panel feature-card">
+                <h3 class="card-title" data-live-id="timer.feat1Title" data-live-label="Horizon Dial">
+                  Circular Ring &amp; Setting Sun/Moon
+                </h3>
+                <p class="card-desc">
+                  As your focus interval progresses, a glowing sun gently sets into calm evening waters while the outer progress ring completes. During breaks, a cool moon rises to signal genuine rest.
+                </p>
+              </article>
+
+              <article class="glass-panel feature-card">
+                <h3 class="card-title">Focus &amp; Break Intervals</h3>
+                <p class="card-desc">
+                  Switch smoothly between 25/5 Pomodoro sprints, 50/10 past-paper blocks, or custom durations tuned for long exam revisions.
+                </p>
+              </article>
+
+              <article class="glass-panel feature-card">
+                <h3 class="card-title">Gentle Distraction Check-ins</h3>
+                <p class="card-desc">
+                  When focus slips to your phone or room noise, one-tap mindful check-ins help you log the trigger and return to your desk calmly without guilt.
+                </p>
+                <div class="card-footer-meta mono" data-live-id="timer.checkinCue" data-live-label="Check-in Cue">
+                  Phone · Overthinking · Noise · Fatigue
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 10 Atmosphere Themes & Multi-Theme Mixing (Feature Card) -->
+      <section class="section" id="themes">
+        <div class="container">
+          <div class="section-header-split">
+            <div>
+              <p class="section-kicker">02. 10 Atmosphere Themes &amp; Multi-Theme Mixing</p>
+              <h2 class="section-title">
+                Ten nature environments you can blend to match any study mood.
+              </h2>
+              <p class="section-desc">
+                Inside RainyFocus, students choose a single atmosphere or mix multiple themes together—combining falling Sakura petals, gentle monsoon rain, or Zen Temple stillness.
+              </p>
+            </div>
+
+            <div class="glass-panel mixing-callout-card">
+              <strong class="callout-heading" data-live-id="themes.mixTitle" data-live-label="Theme Mixing">
+                Multi-Theme Mixing in the App
+              </strong>
+              <p class="card-desc" data-live-id="themes.mixCue" data-live-label="Active Blend">
+                Layer favorite themes—such as Sakura Flower + Rainy + Zen Temple—into one custom acoustic and visual study sanctuary.
+              </p>
+            </div>
+          </div>
+
+          <div class="themes-showcase-grid">
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #0b1830, #164e63, #00f7ff)"></div>
+              <h3 class="theme-card-title">Rainy</h3>
+              <p class="theme-card-desc">Steady monsoon rainfall with cool neon-cyan twilight tones.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #2a1810, #9a3412, #fbbf24)"></div>
+              <h3 class="theme-card-title">Summer</h3>
+              <p class="theme-card-desc">Warm golden dusk glow paired with gentle evening breeze.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #06282b, #0d9488, #5eead4)"></div>
+              <h3 class="theme-card-title">River</h3>
+              <p class="theme-card-desc">Flowing mountain stream cadence for steady reading blocks.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #0b261b, #15803d, #86efac)"></div>
+              <h3 class="theme-card-title">Nature</h3>
+              <p class="theme-card-desc">Balanced open meadow greenery and tranquil daylight.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #16182c, #475569, #e0f2fe)"></div>
+              <h3 class="theme-card-title">Snow</h3>
+              <p class="theme-card-desc">Soft snowfall hush that quiets visual and mental clutter.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #1b1e2e, #4b5563, #cbd5e1)"></div>
+              <h3 class="theme-card-title">Cloud</h3>
+              <p class="theme-card-desc">Diffused high-altitude mist designed to soften eye strain.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #0a1f33, #0e7490, #a5f3fc)"></div>
+              <h3 class="theme-card-title">Hima</h3>
+              <p class="theme-card-desc">Crisp alpine dawn frost with clear crystalline cyan highlights.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #2b0f26, #be185d, #ff85b3)"></div>
+              <h3 class="theme-card-title" data-live-id="theme.sakuraTitle" data-live-label="Sakura Theme">Sakura Flower</h3>
+              <p class="theme-card-desc">Drifting cherry blossoms in a calm Japanese twilight courtyard.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #21160e, #92400e, #fde68a)"></div>
+              <h3 class="theme-card-title">Zen Temple</h3>
+              <p class="theme-card-desc">Warm lantern ambiance paired with subtle singing-bowl chimes.</p>
+            </article>
+
+            <article class="glass-panel theme-showcase-card">
+              <div class="theme-swatch" style="background: linear-gradient(135deg, #062118, #047857, #6ee7b7)"></div>
+              <h3 class="theme-card-title">Forest</h3>
+              <p class="theme-card-desc">Deep woodland canopy stillness for uninterrupted problem solving.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Live Study Rooms (Feature Card) -->
+      <section class="section" id="rooms">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">03. Live Study Rooms</p>
+            <h2 class="section-title">
+              Shared focus rooms with 6-character codes and calm peer presence.
+            </h2>
+            <p class="section-desc">
+              Study alongside friends without distracting chat threads—just synchronized timers, clear status cues, and gentle accountability.
+            </p>
+          </div>
+
+          <div class="rooms-overview-grid">
+            <div class="glass-panel room-mockup-card">
+              <div class="room-mockup-top">
+                <div>
+                  <span class="field-label">6-Character Room Code</span>
+                  <span class="room-code-sample mono tabular-nums" data-live-id="rooms.code" data-live-label="Room Code"
+                    >SAKU26</span
+                  >
+                </div>
+                <div class="room-clock-sample">
+                  <span class="field-label">Synced Timer</span>
+                  <span class="mono tabular-nums room-timer-digits" data-live-id="rooms.clock" data-live-label="Room Clock"
+                    >24:18</span
+                  >
+                </div>
+              </div>
+
+              <ul class="room-sample-list">
+                <li class="room-sample-row">
+                  <div>
+                    <strong>Kavindu</strong>
+                    <span class="muted-text">Combined Maths · Vectors</span>
+                  </div>
+                  <span class="status-label status-focusing">Focusing</span>
+                </li>
+                <li class="room-sample-row">
+                  <div>
+                    <strong>Nethmi</strong>
+                    <span class="muted-text">Biology · Genetics Essay</span>
+                  </div>
+                  <span class="status-label status-focusing">Focusing</span>
+                </li>
+                <li class="room-sample-row">
+                  <div>
+                    <strong>Tharusha</strong>
+                    <span class="muted-text">Physics · Mechanics</span>
+                  </div>
+                  <span class="status-label status-break">On Break</span>
+                </li>
+                <li class="room-sample-row">
+                  <div>
+                    <strong>Haruki</strong>
+                    <span class="muted-text">ICT · Logic Circuits</span>
+                  </div>
+                  <span class="status-label status-ready">Ready</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="rooms-pillars-grid">
+              <article class="glass-panel feature-card">
+                <h3 class="card-title">6-Character Room Codes</h3>
+                <p class="card-desc">
+                  Open a private study room in seconds and share a memorable 6-character code like SAKU26 with your study partners.
+                </p>
+              </article>
+
+              <article class="glass-panel feature-card">
+                <h3 class="card-title" data-live-id="rooms.feat2Title" data-live-label="Synced Presence">
+                  Live Status &amp; Synced Timers
+                </h3>
+                <p class="card-desc">
+                  See who is Focusing, On Break, or Ready at a glance while everyone stays aligned on the same shared Pomodoro clock.
+                </p>
+              </article>
+
+              <article class="glass-panel feature-card">
+                <h3 class="card-title">Quiet &amp; Nudge Interactions</h3>
+                <p class="card-desc">
+                  Send a friendly Nudge to rally peers when a focus block begins, or turn on Quiet mode whenever you want zero interruptions.
+                </p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Multimodal Gemini AI Study Tutor (Feature Card) -->
+      <section class="section" id="ai-tutor">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">04. Multimodal Gemini AI Study Tutor</p>
+            <h2 class="section-title">
+              Solve questions from photos and notes in Sinhala, English, or Singlish.
+            </h2>
+            <p class="section-desc">
+              Students bring their own Google Gemini API key on-device—getting step-by-step explanations grounded in their Study File Store without recurring subscription fees.
+            </p>
+          </div>
+
+          <div class="tutor-overview-grid">
+            <article class="glass-panel feature-card">
+              <h3 class="card-title">01. User-Provided Gemini API Key</h3>
+              <p class="card-desc">
+                Paste your personal Google AI Studio Gemini key inside RainyFocus Settings. It stays stored locally on your Android phone with no third-party proxy servers.
+              </p>
+            </article>
+
+            <article class="glass-panel feature-card">
+              <h3 class="card-title">02. Sinhala, English &amp; Singlish Support</h3>
+              <p class="card-desc">
+                Ask questions in natural English, සිංහල Unicode, or Singlish and receive clear, syllabus-friendly walkthroughs tailored to how you actually think.
+              </p>
+            </article>
+
+            <article class="glass-panel feature-card">
+              <h3 class="card-title" data-live-id="tutor.card3Title" data-live-label="File Store Integration">
+                03. Photo Solving &amp; Study File Store
+              </h3>
+              <p class="card-desc">
+                Capture a photo of a past-paper diagram or handwritten math problem and connect your saved PDFs and tutes from the Study File Store for grounded help.
+              </p>
+            </article>
+          </div>
+
+          <div class="glass-panel tutor-language-showcase">
+            <div class="lang-example-col">
+              <span class="field-label">English</span>
+              <p class="lang-quote" data-live-id="tutor.exEn" data-live-label="English Prompt">
+                "Break down this 2024 Physics inclined-plane friction question step by step."
+              </p>
+            </div>
+            <div class="lang-example-col">
+              <span class="field-label">සිංහල</span>
+              <p class="lang-quote">
+                "30° ආනත තලයක ඇති ස්කන්ධයක ඝර්ෂණ බලය සහ ත්වරණය පියවරෙන් පියවර පැහැදිලි කරන්න."
+              </p>
+            </div>
+            <div class="lang-example-col">
+              <span class="field-label">Singlish</span>
+              <p class="lang-quote" data-live-id="tutor.exSinglish" data-live-label="Singlish Tutor">
+                "Meke normal reaction eka saha friction force eka hadana lesi widiya kiyala denna."
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Flashcards, Study Schedule & Calm Audio (Feature Card) -->
+      <section class="section" id="study-suite">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">05. Flashcards, Study Schedule &amp; Calm Audio</p>
+            <h2 class="section-title">
+              Active recall, exam countdowns, and distraction-free soundscapes.
+            </h2>
+          </div>
+
+          <div class="suite-overview-grid">
+            <article class="glass-panel feature-card">
+              <span class="mono muted-text">Spaced Repetition</span>
+              <h3 class="card-title" data-live-id="suite.card1Title" data-live-label="Active Recall">
+                Spaced Confidence Ratings
+              </h3>
+              <p class="card-desc">
+                Review formulas, definitions, and bilingual notes using Again, Hard, Good, and Easy confidence ratings that automatically schedule your next review interval.
+              </p>
+              <div class="card-footer-meta mono" data-live-id="suite.card1Meta" data-live-label="Spaced Interval"
+                >Again · Hard · Good · Easy</div
+              >
+            </article>
+
+            <article class="glass-panel feature-card">
+              <span class="mono muted-text">Exam Planning</span>
+              <h3 class="card-title">Study Schedule &amp; Exam Countdowns</h3>
+              <p class="card-desc">
+                Keep G.C.E. A/L, O/L, and university exam countdowns visible beside your daily study blocks so every focus session stays purposeful.
+              </p>
+              <div class="card-footer-meta mono" data-live-id="suite.card2Meta" data-live-label="Exam Countdown"
+                >Daily Blocks · Exam Countdowns</div
+              >
+            </article>
+
+            <article class="glass-panel feature-card">
+              <span class="mono muted-text">Deep Concentration</span>
+              <h3 class="card-title">Calm Ambient Audio</h3>
+              <p class="card-desc">
+                Soften background household noise with loop-free monsoon rain, mountain streams, temple chimes, and gentle nature acoustics built for long study nights.
+              </p>
+              <div class="card-footer-meta mono" data-live-id="suite.card3Meta" data-live-label="Calm Audio"
+                >Zero Harsh Loops · Offline Ready</div
+              >
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Study Material File Manager (Feature Card) -->
+      <section class="section" id="files">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">06. Study Material File Manager</p>
+            <h2 class="section-title">
+              Organize Past Papers, Model Papers, and Tutes in one calm library.
+            </h2>
+            <p class="section-desc">
+              No more scrolling through cluttered phone folders before an exam. Categorize revision PDFs by subject and year, ready for offline reading or instant AI Tutor context.
+            </p>
+          </div>
+
+          <div class="files-overview-grid">
+            <article class="glass-panel feature-card">
+              <h3 class="card-title" data-live-id="files.cat1Title" data-live-label="Past Papers">
+                Past Papers
+              </h3>
+              <p class="card-desc">
+                Group official G.C.E. A/L, O/L, and semester past papers cleanly by year, subject, and marking scheme for timed practice.
+              </p>
+              <div class="card-footer-meta mono" data-live-id="files.cat1Cue" data-live-label="Past Paper Vault">
+                2024 A/L Physics · Marking Schemes
+              </div>
+            </article>
+
+            <article class="glass-panel feature-card">
+              <h3 class="card-title">Model Papers</h3>
+              <p class="card-desc">
+                Keep provincial term papers, target sets, and seminar mock exams neatly separated and searchable anytime.
+              </p>
+              <div class="card-footer-meta mono" data-live-id="files.cat2Cue" data-live-label="Model Papers">
+                Provincial &amp; Target Mock Sets
+              </div>
+            </article>
+
+            <article class="glass-panel feature-card">
+              <h3 class="card-title">Tutes &amp; Revision Guides</h3>
+              <p class="card-desc">
+                Store class tutes, formula sheets, and lecture summaries offline, and attach them straight to your Gemini Study Tutor questions.
+              </p>
+              <div class="card-footer-meta mono" data-live-id="files.cat3Cue" data-live-label="Tutes Store">
+                Offline PDFs · AI Tutor Context
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. About Creator, Donate & Contact (Chamidu Harshana · xCHAMi STUDIO) -->
+      <section class="section" id="creator">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">07. About Creator, Studio &amp; Donate</p>
+            <h2 class="section-title">
+              Built by Chamidu Harshana &amp; presented by xCHAMi STUDIO.
+            </h2>
+            <p class="section-desc">
+              RainyFocus is crafted from the desk of an A/L Science student in Combined Maths, Physics, and ICT—designed to turn late-night exam prep into a calm, supportive habit.
+            </p>
+          </div>
+
+          <div class="creator-donate-grid">
+            <article class="glass-panel creator-profile-card">
+              <div class="card-top-row">
+                <h3 class="card-title">Chamidu Harshana</h3>
+                <span class="mono neon-cyan-text" data-live-id="creator.badge" data-live-label="Studio Credit"
+                  >xCHAMi STUDIO</span
+                >
+              </div>
+
+              <p class="card-desc">
+                Student developer building distraction-free productivity software tailored for Sinhala, English, and Singlish learners.
+              </p>
+
+              <dl class="creator-meta-list">
+                <div class="creator-meta-row">
+                  <dt class="field-label">Developer</dt>
+                  <dd>Chamidu Harshana</dd>
+                </div>
+                <div class="creator-meta-row">
+                  <dt class="field-label">Presented by</dt>
+                  <dd>xCHAMi STUDIO</dd>
+                </div>
+                <div class="creator-meta-row creator-meta-wide">
+                  <dt class="field-label">A/L Stream</dt>
+                  <dd>Science Stream — Combined Maths, Physics, and ICT</dd>
+                </div>
+                <div class="creator-meta-row">
+                  <dt class="field-label">Email</dt>
+                  <dd>
+                    <a href="mailto:chamiduharshana613@gmail.com" class="contact-link">
+                      chamiduharshana613@gmail.com
+                    </a>
+                  </dd>
+                </div>
+                <div class="creator-meta-row">
+                  <dt class="field-label">WhatsApp</dt>
+                  <dd>
+                    <a
+                      href="https://wa.me/94741773522"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="contact-link mono tabular-nums"
+                    >
+                      +94741773522
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="creator-actions-row">
+                <a href="mailto:chamiduharshana613@gmail.com" class="btn btn-glass btn-sm">
+                  Email Developer
+                </a>
+                <a
+                  href="https://wa.me/94741773522"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-glass btn-sm"
+                >
+                  WhatsApp +94741773522
+                </a>
+              </div>
+            </article>
+
+            <article class="glass-panel donate-support-card" id="donate">
+              <div class="card-top-row">
+                <h3 class="card-title">Donate &amp; Support RainyFocus</h3>
+                <span class="mono muted-text" data-live-id="donate.status" data-live-label="Support Studio"
+                  >xCHAMi STUDIO Fund</span
+                >
+              </div>
+
+              <p class="card-desc">
+                Your support keeps RainyFocus student-friendly, funds Android testing, and fuels upcoming features like expanded Sinhala/Singlish revision decks and calm atmospheric releases.
+              </p>
+
+              <div class="donate-highlight-box">
+                <span class="field-label">Configurable Support Link (DONATE_URL)</span>
+                <code id="donate-url-display" class="mono apk-url-code"></code>
+              </div>
+
+              <div class="download-btn-group">
+                <a
+                  id="donate-primary-cta"
+                  href="https://wa.me/94741773522?text=Hi%20Chamidu%2C%20I%20would%20like%20to%20support%20RainyFocus%20and%20xCHAMi%20STUDIO."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-primary"
+                  data-donate-link
+                >
+                  Donate to xCHAMi STUDIO
+                </a>
+                <a
+                  href="mailto:chamiduharshana613@gmail.com?subject=Supporting%20RainyFocus%20by%20xCHAMi%20STUDIO"
+                  class="btn btn-glass"
+                >
+                  Direct Support via Email
+                </a>
+              </div>
+
+              <div class="card-footer-meta mono">
+                Presented by xCHAMi STUDIO · Support Chamidu Harshana
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. FAQ, Release Notes & Official Download -->
+      <section class="section" id="faq">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">08. FAQ &amp; Release Notes</p>
+            <h2 class="section-title">
+              Student questions, Android APK details, and v1.0.0 release notes.
+            </h2>
+          </div>
+
+          <div class="faq-release-grid">
+            <div class="glass-panel faq-panel">
+              <h3 class="card-title">Student FAQ</h3>
+              <div class="faq-list">
+                <details class="faq-item" open>
+                  <summary>Does RainyFocus support Sinhala, English, and Singlish?</summary>
+                  <p>
+                    Yes. RainyFocus supports English, සිංහල (Sinhala), and natural Singlish across AI Study Tutor questions, flashcards, and study notes.
+                  </p>
+                </details>
+
+                <details class="faq-item">
+                  <summary>How does the Google Gemini API key work?</summary>
+                  <p>
+                    You add your own free Google AI Studio Gemini key inside RainyFocus Settings on your phone. It stays stored locally on-device with no subscription paywalls.
+                  </p>
+                </details>
+
+                <details class="faq-item">
+                  <summary>Can I use the timer, themes, and study files offline?</summary>
+                  <p>
+                    Yes. The Horizon Pomodoro timer, all 10 atmosphere themes, calm audio, flashcards, exam countdowns, and saved Past Papers, Model Papers, and Tutes work offline.
+                  </p>
+                </details>
+
+                <details class="faq-item">
+                  <summary>How do I install the Android APK?</summary>
+                  <p>
+                    Tap Download Android APK on this page, open the downloaded .apk file on Android 9.0+, and allow installation from your browser when prompted.
+                  </p>
+                </details>
+              </div>
+            </div>
+
+            <div class="glass-panel release-panel" id="download">
+              <div class="card-top-row">
+                <h3 class="card-title">Release Notes &amp; APK</h3>
+                <span class="mono muted-text" data-live-id="release.tag" data-live-label="Release Tag"
+                  >v1.0.0 · Stable</span
+                >
+              </div>
+
+              <ul class="release-notes-list">
+                <li>
+                  <strong>Horizon Sun/Moon Pomodoro</strong> — Circular progress ring, calm sunset/moonrise horizon, and gentle distraction check-ins.
+                </li>
+                <li>
+                  <strong>10 Mixable Atmospheres</strong> — Rainy, Summer, River, Nature, Snow, Cloud, Hima, Sakura Flower, Zen Temple, and Forest.
+                </li>
+                <li>
+                  <strong>Live Study Rooms</strong> — 6-character room codes, synced clocks, Focusing/On Break/Ready badges, Quiet mode, and Nudges.
+                </li>
+                <li>
+                  <strong>Multimodal Gemini Tutor &amp; Study Vault</strong> — Sinhala, English &amp; Singlish support, photo solving, flashcards, countdowns, and Past/Model Paper &amp; Tute storage.
+                </li>
+              </ul>
+
+              <div class="download-cta-box">
+                <div>
+                  <span class="field-label">Android Release Package</span>
+                  <code id="apk-url-display" class="mono apk-url-code"></code>
+                </div>
+                <div class="download-btn-group">
+                  <a
+                    id="footer-apk-cta"
+                    href="https://github.com/rainyfocus/rainyfocus/releases/download/v1.0.0/RainyFocus-v1.0.0.apk"
+                    class="btn btn-primary"
+                    data-apk-link
+                  >
+                    Download RainyFocus v1.0.0 APK
+                  </a>
+                  <a
+                    href="https://github.com/rainyfocus/rainyfocus/releases"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn btn-glass"
+                  >
+                    View GitHub Releases
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <span class="brand-wordmark">RainyFocus</span>
+          <span class="meta-sep" aria-hidden="true">·</span>
+          <span class="muted-text"
+            >Presented by xCHAMi STUDIO · Developed by Chamidu Harshana</span
+          >
+        </div>
+        <div class="footer-links">
+          <a href="#timer">Timer</a>
+          <a href="#themes">Themes</a>
+          <a href="#rooms">Rooms</a>
+          <a href="#ai-tutor">AI Tutor</a>
+          <a href="#creator">Creator &amp; Donate</a>
+          <a href="mailto:chamiduharshana613@gmail.com">chamiduharshana613@gmail.com</a>
+          <a href="https://wa.me/94741773522" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        </div>
+      </div>
+    </footer>
+
+    <script defer src="./app.js?v=3"></script>
+  </body>
+</html>
