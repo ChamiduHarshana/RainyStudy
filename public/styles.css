@@ -233,6 +233,15 @@ button {
   opacity: 1;
   visibility: visible;
   transition: opacity 0.55s var(--ease-settle), visibility 0.55s ease;
+  animation: preloaderCssSafety 0.55s ease 3.2s forwards;
+}
+
+@keyframes preloaderCssSafety {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 
 .preloader.is-hidden {

@@ -8,6 +8,9 @@
  * - Hidden Admin Panel unlocked ONLY for chamiduharshana613@gmail.com
  */
 
+(() => {
+  'use strict';
+
 // ============================================================================
 // 1. Firebase Config Placeholder & Safe Defaults
 // ============================================================================
@@ -260,8 +263,8 @@ function initPreloader() {
     dismiss();
   });
 
-  // Hard 2.8s failsafe timer so site always opens cleanly
-  window.setTimeout(dismiss, 2800);
+  // Hard 2.5s failsafe timer so site always opens cleanly
+  window.setTimeout(dismiss, 2500);
 }
 
 // ============================================================================
@@ -1074,6 +1077,30 @@ function initAuthAndControlLayer() {
   let currentUser = null;
   let selectedAppId = DEFAULT_APP_ID;
   let unsubApps = null;
+  let syncChannel = null;
+
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      syncChannel = new BroadcastChannel('rainyfocus_catalog_sync');
+      syncChannel.addEventListener('message', (event) => {
+        try {
+          const msg = event?.data;
+          if (!msg || !isValidDocId(msg.appId)) return;
+          if (msg.type === 'upsert' && msg.payload) {
+            appCatalog.set(msg.appId, msg.payload);
+            renderPublicCatalog();
+          } else if (msg.type === 'delete' && msg.appId !== DEFAULT_APP_ID) {
+            appCatalog.delete(msg.appId);
+            renderPublicCatalog();
+          }
+        } catch {
+          // Ignore malformed broadcast payload
+        }
+      });
+    }
+  } catch {
+    syncChannel = null;
+  }
 
   const setHiddenState = (el, shouldHide) => {
     if (!el) return;
@@ -1409,8 +1436,14 @@ function initAuthAndControlLayer() {
     try {
       const ref = fbContext.doc(fbContext.db, 'apps', appId);
       await fbContext.setDoc(ref, payload);
-      appCatalog.set(appId, { ...payload, updatedAt: new Date() });
+      const localRecord = { ...payload, updatedAt: Date.now() };
+      appCatalog.set(appId, localRecord);
       renderPublicCatalog();
+      try {
+        syncChannel?.postMessage({ type: 'upsert', appId, payload: localRecord });
+      } catch {
+        // Ignore BroadcastChannel unavailability
+      }
       showToast(`Published ${appId} live to Firebase.`);
     } catch {
       showToast(
@@ -1431,9 +1464,16 @@ function initAuthAndControlLayer() {
     }
     try {
       await fbContext.deleteDoc(fbContext.doc(fbContext.db, 'apps', selectedAppId));
-      appCatalog.delete(selectedAppId);
+      const deletedId = selectedAppId;
+      appCatalog.delete(deletedId);
       selectedAppId = DEFAULT_APP_ID;
+      renderPublicCatalog();
       populateAdminSelector();
+      try {
+        syncChannel?.postMessage({ type: 'delete', appId: deletedId });
+      } catch {
+        // Ignore BroadcastChannel unavailability
+      }
       showToast('App removed from registry.');
     } catch {
       showToast('Could not delete app entry.', 'error');
@@ -1540,3 +1580,4 @@ if (document.readyState === 'loading') {
 } else {
   bootstrap();
 }
+})();
