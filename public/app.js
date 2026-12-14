@@ -284,14 +284,31 @@ function initPagePhotoFallback() {
   const img = $('#page-photo-img');
   if (!frame || !img) return;
 
-  const showFallback = () => frame.classList.add('is-fallback');
+  let retried = false;
+
+  const showFallback = () => {
+    if (!retried) {
+      retried = true;
+      const currentSrc = img.getAttribute('src') || '';
+      if (currentSrc.startsWith('./')) {
+        img.setAttribute('src', currentSrc.slice(2));
+        return;
+      }
+    }
+    frame.classList.add('is-fallback');
+  };
+
   const showPhoto = () => frame.classList.remove('is-fallback');
 
   img.addEventListener('error', showFallback);
   img.addEventListener('load', showPhoto);
 
-  if (img.complete && img.naturalWidth === 0) {
-    showFallback();
+  if (img.complete) {
+    if (img.naturalWidth === 0) {
+      showFallback();
+    } else {
+      showPhoto();
+    }
   }
 }
 

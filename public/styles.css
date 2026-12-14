@@ -916,8 +916,9 @@ button {
 .site-header {
   position: sticky;
   top: 0;
+  width: 100%;
   z-index: 45;
-  background: rgba(9, 7, 18, 0.72);
+  background: rgba(9, 7, 18, 0.78);
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   border-bottom: 1px solid rgba(255, 196, 224, 0.12);
@@ -927,7 +928,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 32px;
+  gap: clamp(12px, 2vw, 28px);
   min-height: 62px;
 }
 
@@ -942,7 +943,7 @@ button {
 .site-nav {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: clamp(12px, 1.6vw, 22px);
 }
 
 .nav-link {
@@ -1015,9 +1016,22 @@ button {
 
 .hero-grid {
   display: grid;
-  grid-template-columns: 1.12fr 0.88fr;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
   gap: 40px;
   align-items: stretch;
+}
+
+.hero-grid > *,
+.feature-split-grid > *,
+.rooms-overview-grid > *,
+.tutor-overview-grid > *,
+.tutor-language-showcase > *,
+.suite-overview-grid > *,
+.files-overview-grid > *,
+.creator-donate-grid > *,
+.faq-release-grid > *,
+.hero-highlights-grid > * {
+  min-width: 0;
 }
 
 .hero-copy {
@@ -1316,6 +1330,7 @@ button {
 
 .timer-diagram-svg {
   width: min(320px, 100%);
+  max-width: 320px;
   height: auto;
   margin-inline: auto;
   display: block;
@@ -1990,6 +2005,12 @@ button {
   }
 }
 
+@media (max-width: 980px) {
+  .site-nav {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .hero-grid,
   .feature-split-grid,
@@ -2004,9 +2025,6 @@ button {
   }
   .themes-showcase-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .site-nav {
-    display: none;
   }
   .right-audio-widget {
     top: auto;
