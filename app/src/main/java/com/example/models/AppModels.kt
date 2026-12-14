@@ -360,3 +360,49 @@ data class StudyAnalyticsSummary(
         }
 }
 
+enum class FlashcardConfidence(
+    val label: String,
+    val masteryLevel: Long,
+    val intervalHint: String,
+    val intervalMillis: Long,
+) {
+    AGAIN("Again", 1L, "Now", 0L),
+    HARD("Hard", 2L, "12h", 12L * 3600L * 1000L),
+    GOOD("Good", 3L, "1d", 24L * 3600L * 1000L),
+    EASY("Easy", 5L, "4d", 4L * 24L * 3600L * 1000L);
+
+    companion object {
+        fun fromName(raw: String?): FlashcardConfidence =
+            entries.firstOrNull { it.name == raw } ?: GOOD
+
+        fun fromMastery(level: Long): FlashcardConfidence = when {
+            level >= 5L -> EASY
+            level >= 3L -> GOOD
+            level >= 2L -> HARD
+            else -> AGAIN
+        }
+    }
+}
+
+data class FlashcardSrsEntry(
+    val cardId: String,
+    val confidence: FlashcardConfidence = FlashcardConfidence.GOOD,
+    val localReviewCount: Long = 0L,
+    val lastReviewedAtMs: Long = 0L,
+    val nextDueEpochMs: Long = 0L,
+)
+
+data class StudyReflection(
+    val id: String,
+    val subject: String,
+    val durationMinutes: Long,
+    val note: String,
+    val createdAtMs: Long,
+)
+
+data class DistractionCheckInState(
+    val awaySeconds: Long,
+    val activeSubject: String,
+    val mode: TimerMode,
+    val elapsedMinutes: Int,
+)

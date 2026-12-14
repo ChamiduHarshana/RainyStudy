@@ -12,9 +12,13 @@ import com.example.models.StudyRoomSnapshot
 import com.example.models.UiState
 import com.example.services.FirestoreStudyRoomService
 import com.example.services.LocalSimulatedRoomService
+import com.example.services.NetworkConnectivityObserver
+import com.example.services.OfflineSyncQueue
+import com.example.services.OfflineSyncStatus
 import com.example.services.StudyRoomNotFoundException
 import com.example.services.StudyRoomService
 import com.example.services.StudyRoomSyncMode
+import com.example.services.SyncActionType
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,6 +35,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StudyRoomsViewModel(
@@ -38,6 +44,8 @@ class StudyRoomsViewModel(
     private val localService: LocalSimulatedRoomService,
     val currentUserId: String,
     val isGuestMode: Boolean = false,
+    private val offlineSyncQueue: OfflineSyncQueue? = null,
+    private val connectivityObserver: NetworkConnectivityObserver? = null,
 ) : ViewModel() {
 
     private val _syncMode = MutableStateFlow(
@@ -45,6 +53,31 @@ class StudyRoomsViewModel(
         else StudyRoomSyncMode.LOCAL_PREVIEW
     )
     val syncMode: StateFlow<StudyRoomSyncMode> = _syncMode.asStateFlow()
+
+    val isOnline: StateFlow<Boolean> = (connectivityObserver?.isOnline ?: flowOf(true))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+
+    val pendingSyncCount: StateFlow<Int> = (offlineSyncQueue?.pendingCount ?: flowOf(0))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
+
+    val syncStatus: StateFlow<OfflineSyncStatus> = combine(
+        _syncMode,
+        isOnline,
+        pendingSyncCount,
+        offlineSyncQueue?.isFlushing ?: flowOf(false),
+    ) { mode, online, pending, flushing ->
+        when {
+            isGuestMode || mode == StudyRoomSyncMode.LOCAL_PREVIEW -> OfflineSyncStatus.LOCAL_ONLY
+            flushing -> OfflineSyncStatus.SYNCING
+            !online -> OfflineSyncStatus.OFFLINE
+            pending > 0 -> OfflineSyncStatus.QUEUED
+            else -> OfflineSyncStatus.SYNCED
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000L),
+        if (isGuestMode) OfflineSyncStatus.LOCAL_ONLY else OfflineSyncStatus.SYNCED,
+    )
 
     private val activeServiceFlow = _syncMode.map { mode ->
         if (mode == StudyRoomSyncMode.LIVE_CLOUD && !isGuestMode && liveService != null) {
@@ -143,7 +176,80 @@ class StudyRoomsViewModel(
                 }
             }
         }
+        if (offlineSyncQueue != null && !isGuestMode) {
+            viewModelScope.launch {
+                isOnline.collect { online ->
+                    if (online && _syncMode.value == StudyRoomSyncMode.LIVE_CLOUD) {
+                        flushRoomSyncQueue()
+                    }
+                }
+            }
+        }
     }
+
+    fun flushRoomSyncQueue() {
+        val queue = offlineSyncQueue ?: return
+        val live = liveService ?: return
+        if (isGuestMode) return
+        viewModelScope.launch {
+            val flushed = queue.flush { action ->
+                val obj = JSONObject(action.payloadJson)
+                when (action.type) {
+                    SyncActionType.ROOM_STATUS -> {
+                        val members = obj.optJSONArray("memberUids").toStringList()
+                        live.updateMemberStatus(
+                            roomCode = obj.optString("roomCode"),
+                            displayName = obj.optString("displayName"),
+                            status = ParticipantStatus.fromName(obj.optString("status")),
+                            subject = obj.optString("subject"),
+                            memberUids = members,
+                        )
+                    }
+                    SyncActionType.ROOM_TIMER -> {
+                        val endEpoch = if (obj.isNull("targetEndEpochMs")) null else obj.optLong("targetEndEpochMs")
+                        live.updateTimerState(
+                            roomCode = obj.optString("roomCode"),
+                            isRunning = obj.optBoolean("isRunning", false),
+                            durationMinutes = obj.optLong("durationMinutes", 25L),
+                            remainingSeconds = obj.optLong("remainingSeconds", 1500L),
+                            targetEndEpochMs = endEpoch,
+                            mode = RoomTimerPhase.fromName(obj.optString("mode")),
+                        )
+                    }
+                    SyncActionType.ROOM_ACTIVITY -> {
+                        val members = obj.optJSONArray("memberUids").toStringList()
+                        live.sendNudge(
+                            roomCode = obj.optString("roomCode"),
+                            senderName = obj.optString("senderName"),
+                            message = obj.optString("message"),
+                            memberUids = members,
+                            type = RoomActivityType.fromName(obj.optString("activityType")),
+                        )
+                    }
+                    else -> Result.success(Unit)
+                }
+            }
+            if (flushed > 0) {
+                _roomMessage.value = "Back online • Synced $flushed queued room update${if (flushed == 1) "" else "s"}."
+                retrySync()
+            }
+        }
+    }
+
+    private fun JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        val out = ArrayList<String>(length())
+        for (i in 0 until length()) {
+            val s = optString(i)
+            if (s.isNotBlank()) out.add(s)
+        }
+        return out
+    }
+
+    private fun isLiveCloudOfflineOrTransient(error: Throwable?): Boolean =
+        _syncMode.value == StudyRoomSyncMode.LIVE_CLOUD &&
+            !isGuestMode &&
+            (!isOnline.value || OfflineSyncQueue.isTransientNetworkFailure(error))
 
     private fun <T> handleFlowError(error: Throwable, fallback: String): UiState<T> {
         val firestoreError = generateSequence(error) { it.cause }
@@ -257,6 +363,19 @@ class StudyRoomsViewModel(
             } else {
                 null
             }
+            val action = OfflineSyncQueue.roomTimerAction(
+                roomCode = room.roomCode,
+                isRunning = nextRunning,
+                durationMinutes = room.timerDurationMinutes,
+                remainingSeconds = nextRemaining,
+                targetEndEpochMs = targetEndEpochMs,
+                mode = phase,
+            )
+            if (_syncMode.value == StudyRoomSyncMode.LIVE_CLOUD && !isGuestMode && !isOnline.value) {
+                offlineSyncQueue?.enqueue(action)
+                _roomMessage.value = "Offline — timer update queued for sync."
+                return@launch
+            }
             val res = currentService().updateTimerState(
                 roomCode = room.roomCode,
                 isRunning = nextRunning,
@@ -266,8 +385,14 @@ class StudyRoomsViewModel(
                 mode = phase,
             )
             if (res.isFailure) {
-                _roomMessage.value = res.exceptionOrNull()?.localizedMessage
-                    ?: "Only host can control timer in Host Sync mode."
+                val err = res.exceptionOrNull()
+                if (isLiveCloudOfflineOrTransient(err)) {
+                    offlineSyncQueue?.enqueue(action)
+                    _roomMessage.value = "Offline — timer update queued for sync."
+                } else {
+                    _roomMessage.value = err?.localizedMessage
+                        ?: "Only host can control timer in Host Sync mode."
+                }
             }
         }
     }
@@ -279,6 +404,19 @@ class StudyRoomsViewModel(
         }
         viewModelScope.launch {
             val phase = RoomTimerPhase.fromName(room.timerMode)
+            val action = OfflineSyncQueue.roomTimerAction(
+                roomCode = room.roomCode,
+                isRunning = false,
+                durationMinutes = room.timerDurationMinutes,
+                remainingSeconds = room.timerDurationMinutes * 60L,
+                targetEndEpochMs = null,
+                mode = phase,
+            )
+            if (_syncMode.value == StudyRoomSyncMode.LIVE_CLOUD && !isGuestMode && !isOnline.value) {
+                offlineSyncQueue?.enqueue(action)
+                _roomMessage.value = "Offline — timer reset queued for sync."
+                return@launch
+            }
             val res = currentService().updateTimerState(
                 roomCode = room.roomCode,
                 isRunning = false,
@@ -288,7 +426,13 @@ class StudyRoomsViewModel(
                 mode = phase,
             )
             if (res.isFailure) {
-                _roomMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Unable to reset room timer."
+                val err = res.exceptionOrNull()
+                if (isLiveCloudOfflineOrTransient(err)) {
+                    offlineSyncQueue?.enqueue(action)
+                    _roomMessage.value = "Offline — timer reset queued for sync."
+                } else {
+                    _roomMessage.value = err?.localizedMessage ?: "Unable to reset room timer."
+                }
             }
         }
     }
@@ -300,6 +444,19 @@ class StudyRoomsViewModel(
         }
         viewModelScope.launch {
             val nextMinutes = if (phase == RoomTimerPhase.BREAK) 5L else 25L
+            val action = OfflineSyncQueue.roomTimerAction(
+                roomCode = room.roomCode,
+                isRunning = false,
+                durationMinutes = nextMinutes,
+                remainingSeconds = nextMinutes * 60L,
+                targetEndEpochMs = null,
+                mode = phase,
+            )
+            if (_syncMode.value == StudyRoomSyncMode.LIVE_CLOUD && !isGuestMode && !isOnline.value) {
+                offlineSyncQueue?.enqueue(action)
+                _roomMessage.value = "Offline — phase change queued for sync."
+                return@launch
+            }
             val res = currentService().updateTimerState(
                 roomCode = room.roomCode,
                 isRunning = false,
@@ -309,13 +466,31 @@ class StudyRoomsViewModel(
                 mode = phase,
             )
             if (res.isFailure) {
-                _roomMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Unable to switch room timer mode."
+                val err = res.exceptionOrNull()
+                if (isLiveCloudOfflineOrTransient(err)) {
+                    offlineSyncQueue?.enqueue(action)
+                    _roomMessage.value = "Offline — phase change queued for sync."
+                } else {
+                    _roomMessage.value = err?.localizedMessage ?: "Unable to switch room timer mode."
+                }
             }
         }
     }
 
     fun updateMyStatus(room: StudyRoom, displayName: String, status: ParticipantStatus, subject: String) {
         viewModelScope.launch {
+            val action = OfflineSyncQueue.roomStatusAction(
+                roomCode = room.roomCode,
+                displayName = displayName,
+                status = status,
+                subject = subject,
+                memberUids = room.memberUids,
+            )
+            if (_syncMode.value == StudyRoomSyncMode.LIVE_CLOUD && !isGuestMode && !isOnline.value) {
+                offlineSyncQueue?.enqueue(action)
+                _roomMessage.value = "Offline — status queued & will sync automatically."
+                return@launch
+            }
             val res = currentService().updateMemberStatus(
                 roomCode = room.roomCode,
                 displayName = displayName,
@@ -324,13 +499,31 @@ class StudyRoomsViewModel(
                 memberUids = room.memberUids,
             )
             if (res.isFailure) {
-                _roomMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Unable to update status."
+                val err = res.exceptionOrNull()
+                if (isLiveCloudOfflineOrTransient(err)) {
+                    offlineSyncQueue?.enqueue(action)
+                    _roomMessage.value = "Offline — status queued & will sync automatically."
+                } else {
+                    _roomMessage.value = err?.localizedMessage ?: "Unable to update status."
+                }
             }
         }
     }
 
     fun sendNudge(room: StudyRoom, senderName: String, nudgeMessage: String) {
         viewModelScope.launch {
+            val action = OfflineSyncQueue.roomActivityAction(
+                roomCode = room.roomCode,
+                senderName = senderName,
+                message = nudgeMessage,
+                memberUids = room.memberUids,
+                activityType = RoomActivityType.NUDGE,
+            )
+            if (_syncMode.value == StudyRoomSyncMode.LIVE_CLOUD && !isGuestMode && !isOnline.value) {
+                offlineSyncQueue?.enqueue(action)
+                _roomMessage.value = "Offline — nudge queued for sync."
+                return@launch
+            }
             val res = currentService().sendNudge(
                 roomCode = room.roomCode,
                 senderName = senderName,
@@ -339,7 +532,13 @@ class StudyRoomsViewModel(
                 type = RoomActivityType.NUDGE,
             )
             if (res.isFailure) {
-                _roomMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Unable to send nudge."
+                val err = res.exceptionOrNull()
+                if (isLiveCloudOfflineOrTransient(err)) {
+                    offlineSyncQueue?.enqueue(action)
+                    _roomMessage.value = "Offline — nudge queued for sync."
+                } else {
+                    _roomMessage.value = err?.localizedMessage ?: "Unable to send nudge."
+                }
             } else {
                 _roomMessage.value = "Sent \"$nudgeMessage\""
             }
@@ -348,6 +547,18 @@ class StudyRoomsViewModel(
 
     fun postNote(room: StudyRoom, authorName: String, message: String) {
         viewModelScope.launch {
+            val action = OfflineSyncQueue.roomActivityAction(
+                roomCode = room.roomCode,
+                senderName = authorName,
+                message = message,
+                memberUids = room.memberUids,
+                activityType = RoomActivityType.NOTE,
+            )
+            if (_syncMode.value == StudyRoomSyncMode.LIVE_CLOUD && !isGuestMode && !isOnline.value) {
+                offlineSyncQueue?.enqueue(action)
+                _roomMessage.value = "Offline — note queued for sync."
+                return@launch
+            }
             val res = currentService().sendNudge(
                 roomCode = room.roomCode,
                 senderName = authorName,
@@ -356,7 +567,13 @@ class StudyRoomsViewModel(
                 type = RoomActivityType.NOTE,
             )
             if (res.isFailure) {
-                _roomMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Unable to post note."
+                val err = res.exceptionOrNull()
+                if (isLiveCloudOfflineOrTransient(err)) {
+                    offlineSyncQueue?.enqueue(action)
+                    _roomMessage.value = "Offline — note queued for sync."
+                } else {
+                    _roomMessage.value = err?.localizedMessage ?: "Unable to post note."
+                }
             }
         }
     }

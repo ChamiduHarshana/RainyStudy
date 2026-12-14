@@ -54,6 +54,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -74,7 +75,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -94,8 +98,11 @@ import com.example.services.LocalInsightsStore
 import com.example.services.LocalPreferencesService
 import com.example.services.LocalSimulatedRoomService
 import com.example.services.LocalStudyStore
+import com.example.services.NetworkConnectivityObserver
+import com.example.services.OfflineSyncQueue
 import com.example.services.StudyRepository
 import com.example.ui.auth.AuthScreen
+import com.example.ui.components.DistractionCheckInDialog
 import com.example.ui.components.GlassCard
 import com.example.ui.components.MiniTimerHud
 import com.example.ui.components.RainyFocusBackground
@@ -254,6 +261,15 @@ private fun AuthenticatedRainyFocusShell(
     val insightsStore = remember(context, currentUserId) {
         LocalInsightsStore(context.applicationContext, currentUserId)
     }
+    val offlineSyncQueue = remember(context, currentUserId) {
+        OfflineSyncQueue(context.applicationContext, currentUserId)
+    }
+    val connectivityObserver = remember(context) {
+        NetworkConnectivityObserver(context.applicationContext)
+    }
+    DisposableEffect(connectivityObserver) {
+        onDispose { connectivityObserver.unregister() }
+    }
 
     val mainViewModel: RainyFocusViewModel = viewModel(
         key = "main_$currentUserId",
@@ -272,6 +288,9 @@ private fun AuthenticatedRainyFocusShell(
                     insightsStore = insightsStore,
                     audioEngine = audioEngine,
                     currentUserId = currentUserId,
+                    offlineSyncQueue = offlineSyncQueue,
+                    connectivityObserver = connectivityObserver,
+                    isGuestMode = isGuestMode,
                 )
             }
         },
@@ -307,6 +326,8 @@ private fun AuthenticatedRainyFocusShell(
                     localService = localService,
                     currentUserId = currentUserId,
                     isGuestMode = isGuestMode,
+                    offlineSyncQueue = offlineSyncQueue,
+                    connectivityObserver = connectivityObserver,
                 )
             }
         },
@@ -329,7 +350,23 @@ private fun AuthenticatedRainyFocusShell(
     val profileState by mainViewModel.userProfile.collectAsStateWithLifecycle()
     val atmosphereConfig by mainViewModel.atmosphereConfig.collectAsStateWithLifecycle()
     val timerState by mainViewModel.timerState.collectAsStateWithLifecycle()
+    val distractionCheckIn by mainViewModel.distractionCheckIn.collectAsStateWithLifecycle()
     val isSoundPlaying by soundscapeViewModel.isPlaying.collectAsStateWithLifecycle()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, mainViewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> mainViewModel.onAppMovedToBackground()
+                Lifecycle.Event.ON_START -> mainViewModel.onAppReturnedToForeground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val profile = (profileState as? UiState.Success)?.data
     val displayTheme = atmosphereConfig.primaryTheme
@@ -559,6 +596,16 @@ private fun AuthenticatedRainyFocusShell(
                     onClearMix = { mainViewModel.clearAtmosphereMix() },
                     onSelectIntensity = { level -> mainViewModel.setAtmosphereIntensity(level) },
                     onDismiss = { showThemeSheet = false },
+                )
+            }
+
+            distractionCheckIn?.let { checkInState ->
+                DistractionCheckInDialog(
+                    state = checkInState,
+                    onResume = { mainViewModel.resumeFromDistractionCheckIn() },
+                    onTwoMinuteReset = { mainViewModel.startTwoMinuteReset() },
+                    onLogAndFinish = { note -> mainViewModel.logAndFinishFromCheckIn(note) },
+                    onDismissKeepPaused = { mainViewModel.dismissDistractionCheckIn() },
                 )
             }
         }

@@ -266,33 +266,72 @@ fun AiAssistantScreen(
             }
         }
 
-        // Quick study prompt chips
+        // Quick Explain Modes
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            GlassPill(
-                text = "Notes → Deck",
-                selected = true,
-                leadingIcon = Icons.Rounded.AutoAwesome,
-                onClick = { showDeckGeneratorDialog = true },
-                modifier = Modifier.testTag("ai_notes_to_deck_chip"),
+            val explainPresets = listOf(
+                Triple(
+                    "60-Sec Rush Summary",
+                    "ai_quick_rush_summary",
+                    "Give me a 60-second rush summary: key formulas, high-yield concepts, and fast exam recall hooks for ",
+                ),
+                Triple(
+                    "Common Student Mistakes",
+                    "ai_quick_common_mistakes",
+                    "List the most common student mistakes, misconceptions, and unit/sign traps to avoid for ",
+                ),
+                Triple(
+                    "Step-by-Step Solution",
+                    "ai_quick_step_by_step",
+                    "Solve or explain step-by-step clearly, showing every formula, substitution, and reason for ",
+                ),
             )
-            val presets = listOf(
-                "Solve Attached" to "Solve the attached question step-by-step clearly and explain each formula used.",
-                "Singlish Explain" to "Meke answer eka step by step saralawa pahadili karanna: ",
-                "Summarize Tute" to "Summarize the key points, definitions, and equations from this tute/paper.",
-                "Explain Step-by-Step" to "Explain this concept step-by-step with a worked example: ",
-            )
-            presets.forEach { (label, prefix) ->
+            explainPresets.forEach { (label, tag, prefix) ->
                 GlassPill(
                     text = label,
                     leadingIcon = Icons.Rounded.AutoAwesome,
-                    onClick = { inputPrompt = prefix },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val stagedText = inputPrompt.trim()
+                        if ((stagedText.isNotEmpty() || pendingAttachments.isNotEmpty()) && hasKey && !isLoading) {
+                            val combined = if (stagedText.isNotEmpty()) {
+                                "$prefix$stagedText"
+                            } else {
+                                "${prefix}the attached study material."
+                            }
+                            if (viewModel.sendMessage(combined, studyStream)) {
+                                inputPrompt = ""
+                            }
+                        } else {
+                            inputPrompt = prefix
+                        }
+                    },
+                    modifier = Modifier.testTag(tag),
                 )
             }
+            GlassPill(
+                text = "Make Flashcards",
+                selected = true,
+                leadingIcon = Icons.Rounded.AutoAwesome,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (inputPrompt.isBlank()) {
+                        val lastModelText = messages.lastOrNull { it.role == "model" && !it.isError }?.content
+                        val attachmentHint = pendingAttachments.firstOrNull()?.name
+                        inputPrompt = when {
+                            attachmentHint != null -> "Key exam questions and answers from $attachmentHint"
+                            lastModelText != null -> lastModelText.take(600)
+                            else -> ""
+                        }
+                    }
+                    showDeckGeneratorDialog = true
+                },
+                modifier = Modifier.testTag("ai_make_flashcards_chip"),
+            )
         }
 
         // Chat message list

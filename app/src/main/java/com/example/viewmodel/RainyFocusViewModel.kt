@@ -4,9 +4,12 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.models.DailyStudyPoint
+import com.example.models.DistractionCheckInState
 import com.example.models.ExamCountdown
 import com.example.models.Flashcard
+import com.example.models.FlashcardConfidence
 import com.example.models.FlashcardDeck
+import com.example.models.FlashcardSrsEntry
 import com.example.models.FocusSessionLog
 import com.example.models.GeneratedCardDraft
 import com.example.models.HeatmapDayCell
@@ -15,6 +18,7 @@ import com.example.models.StudyBlock
 import com.example.models.StudyFileCategory
 import com.example.models.StudyFileItem
 import com.example.models.StudyPriority
+import com.example.models.StudyReflection
 import com.example.models.SubjectStudySlice
 import com.example.models.SyllabusTopic
 import com.example.models.TimerMode
@@ -24,7 +28,11 @@ import com.example.services.AmbientAudioEngine
 import com.example.services.BackupService
 import com.example.services.LocalInsightsStore
 import com.example.services.LocalPreferencesService
+import com.example.services.NetworkConnectivityObserver
+import com.example.services.OfflineSyncQueue
+import com.example.services.OfflineSyncStatus
 import com.example.services.StudyRepository
+import com.example.services.SyncActionType
 import com.example.ui.components.CelestialBodyMode
 import com.example.ui.theme.AppThemeOption
 import com.example.ui.theme.AtmosphereConfiguration
@@ -41,11 +49,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -71,6 +81,9 @@ class RainyFocusViewModel(
     private val insightsStore: LocalInsightsStore,
     private val audioEngine: AmbientAudioEngine,
     private val currentUserId: String,
+    private val offlineSyncQueue: OfflineSyncQueue? = null,
+    private val connectivityObserver: NetworkConnectivityObserver? = null,
+    private val isGuestMode: Boolean = false,
 ) : ViewModel() {
 
     private val _actionMessage = MutableStateFlow<String?>(null)
@@ -79,7 +92,36 @@ class RainyFocusViewModel(
     private val _timerState = MutableStateFlow(PomodoroTimerState())
     val timerState: StateFlow<PomodoroTimerState> = _timerState.asStateFlow()
 
+    private val _distractionCheckIn = MutableStateFlow<DistractionCheckInState?>(null)
+    val distractionCheckIn: StateFlow<DistractionCheckInState?> = _distractionCheckIn.asStateFlow()
+
     private var timerJob: Job? = null
+    private var backgroundedAtMs: Long? = null
+    private var pausedByAppSwitch: Boolean = false
+
+    val isOnline: StateFlow<Boolean> = (connectivityObserver?.isOnline ?: flowOf(true))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
+
+    val pendingSyncCount: StateFlow<Int> = (offlineSyncQueue?.pendingCount ?: flowOf(0))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 0)
+
+    val syncStatus: StateFlow<OfflineSyncStatus> = combine(
+        isOnline,
+        pendingSyncCount,
+        offlineSyncQueue?.isFlushing ?: flowOf(false),
+    ) { online, pending, flushing ->
+        when {
+            isGuestMode -> OfflineSyncStatus.LOCAL_ONLY
+            flushing -> OfflineSyncStatus.SYNCING
+            !online -> OfflineSyncStatus.OFFLINE
+            pending > 0 -> OfflineSyncStatus.QUEUED
+            else -> OfflineSyncStatus.SYNCED
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+        if (isGuestMode) OfflineSyncStatus.LOCAL_ONLY else OfflineSyncStatus.SYNCED,
+    )
 
     val localTheme: StateFlow<AppThemeOption> = preferences.selectedThemeFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AppThemeOption.RAINY)
@@ -99,6 +141,12 @@ class RainyFocusViewModel(
 
     val syllabusTopics: StateFlow<List<SyllabusTopic>> = insightsStore.syllabusTopicsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), insightsStore.currentTopics())
+
+    val flashcardSrsMap: StateFlow<Map<String, FlashcardSrsEntry>> = insightsStore.flashcardSrsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), insightsStore.currentFlashcardSrs())
+
+    val studyReflections: StateFlow<List<StudyReflection>> = insightsStore.studyReflectionsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     val userProfile: StateFlow<UiState<UserProfile?>> = repository.observeUserProfile(currentUserId)
         .toUiState("Failed to load profile")
@@ -140,6 +188,15 @@ class RainyFocusViewModel(
                 insightsStore.updateLongestStreakIfHigher(summary.currentStreakDays)
             }
         }
+        if (offlineSyncQueue != null && !isGuestMode) {
+            viewModelScope.launch {
+                isOnline.collect { online ->
+                    if (online) {
+                        flushPendingSyncNow()
+                    }
+                }
+            }
+        }
     }
 
     private fun <T> Flow<T>.toUiState(errorFallback: String): StateFlow<UiState<T>> =
@@ -166,7 +223,10 @@ class RainyFocusViewModel(
     fun selectTheme(theme: AppThemeOption) {
         viewModelScope.launch {
             preferences.saveTheme(theme, resetMix = true)
-            repository.updateUserTheme(theme)
+            val res = repository.updateUserTheme(theme)
+            if (!isGuestMode && res.isFailure && OfflineSyncQueue.isTransientNetworkFailure(res.exceptionOrNull())) {
+                offlineSyncQueue?.enqueue(OfflineSyncQueue.userThemeAction(theme))
+            }
         }
     }
 
@@ -195,7 +255,10 @@ class RainyFocusViewModel(
             }
             preferences.saveAtmosphereMix(newPrimary, newActive)
             if (newPrimary != current.primaryTheme) {
-                repository.updateUserTheme(newPrimary)
+                val res = repository.updateUserTheme(newPrimary)
+                if (!isGuestMode && res.isFailure && OfflineSyncQueue.isTransientNetworkFailure(res.exceptionOrNull())) {
+                    offlineSyncQueue?.enqueue(OfflineSyncQueue.userThemeAction(newPrimary))
+                }
             }
         }
     }
@@ -205,7 +268,10 @@ class RainyFocusViewModel(
             val current = atmosphereConfig.value
             val newActive = (listOf(theme) + current.normalizedActiveThemes.filterNot { it == theme }).take(4)
             preferences.saveAtmosphereMix(theme, newActive)
-            repository.updateUserTheme(theme)
+            val res = repository.updateUserTheme(theme)
+            if (!isGuestMode && res.isFailure && OfflineSyncQueue.isTransientNetworkFailure(res.exceptionOrNull())) {
+                offlineSyncQueue?.enqueue(OfflineSyncQueue.userThemeAction(theme))
+            }
         }
     }
 
@@ -384,12 +450,116 @@ class RainyFocusViewModel(
             )
         }
         viewModelScope.launch {
-            repository.recordFocusSession(
+            val res = repository.recordFocusSession(
                 subject = finished.activeSubject,
                 durationMinutes = minutes,
                 mode = finished.mode,
             )
+            if (!isGuestMode && res.isFailure && OfflineSyncQueue.isTransientNetworkFailure(res.exceptionOrNull())) {
+                offlineSyncQueue?.enqueue(
+                    OfflineSyncQueue.focusLogAction(finished.activeSubject, minutes, finished.mode)
+                )
+            }
         }
+    }
+
+    // --- Distraction / App-Switch Check-In ---
+
+    fun onAppMovedToBackground() {
+        val current = _timerState.value
+        if (current.isRunning && !current.mode.isBreak) {
+            backgroundedAtMs = System.currentTimeMillis()
+            pausedByAppSwitch = true
+            pauseTimer()
+        }
+    }
+
+    fun onAppReturnedToForeground() {
+        if (!pausedByAppSwitch) return
+        pausedByAppSwitch = false
+        val departedMs = backgroundedAtMs
+        backgroundedAtMs = null
+        val awaySeconds = if (departedMs != null) {
+            ((System.currentTimeMillis() - departedMs) / 1000L).coerceAtLeast(0L)
+        } else 0L
+
+        val current = _timerState.value
+        if (current.isRunning || current.remainingSeconds <= 0) return
+
+        if (awaySeconds < 2L) {
+            startOrResumeTimer()
+            return
+        }
+
+        val elapsedMinutes = ((current.totalSeconds - current.remainingSeconds) / 60).coerceAtLeast(0)
+        _distractionCheckIn.value = DistractionCheckInState(
+            awaySeconds = awaySeconds,
+            activeSubject = current.activeSubject,
+            mode = current.mode,
+            elapsedMinutes = elapsedMinutes,
+        )
+    }
+
+    fun resumeFromDistractionCheckIn() {
+        _distractionCheckIn.value = null
+        startOrResumeTimer()
+    }
+
+    fun startTwoMinuteReset() {
+        _distractionCheckIn.value = null
+        timerJob?.cancel()
+        val resetSeconds = 120
+        _timerState.update {
+            it.copy(
+                mode = TimerMode.CUSTOM,
+                totalSeconds = resetSeconds,
+                remainingSeconds = resetSeconds,
+                isRunning = false,
+                completedBannerMessage = null,
+            )
+        }
+        startOrResumeTimer()
+    }
+
+    fun logAndFinishFromCheckIn(reflectionNote: String = "") {
+        _distractionCheckIn.value = null
+        timerJob?.cancel()
+        val current = _timerState.value
+        val elapsedSecs = (current.totalSeconds - current.remainingSeconds).coerceAtLeast(0)
+        val loggedMins = (elapsedSecs / 60).coerceAtLeast(1).toLong()
+        val defaultSecs = current.mode.defaultMinutes * 60
+        _timerState.update {
+            it.copy(
+                totalSeconds = defaultSecs,
+                remainingSeconds = defaultSecs,
+                isRunning = false,
+                distractionFree = false,
+                completedBannerMessage = "Logged ${loggedMins}m of ${current.activeSubject} — nice work returning cleanly.",
+            )
+        }
+        viewModelScope.launch {
+            if (reflectionNote.isNotBlank()) {
+                insightsStore.addStudyReflection(
+                    subject = current.activeSubject,
+                    durationMinutes = loggedMins,
+                    note = reflectionNote,
+                )
+            }
+            val res = repository.recordFocusSession(
+                subject = current.activeSubject,
+                durationMinutes = loggedMins,
+                mode = current.mode,
+            )
+            if (!isGuestMode && res.isFailure && OfflineSyncQueue.isTransientNetworkFailure(res.exceptionOrNull())) {
+                offlineSyncQueue?.enqueue(
+                    OfflineSyncQueue.focusLogAction(current.activeSubject, loggedMins, current.mode)
+                )
+            }
+        }
+    }
+
+    fun dismissDistractionCheckIn() {
+        _distractionCheckIn.value = null
     }
 
     // --- Flashcards ---
@@ -464,18 +634,75 @@ class RainyFocusViewModel(
         }
     }
 
-    fun rateFlashcard(card: Flashcard, newMastery: Long) {
+    fun rateFlashcardWithConfidence(card: Flashcard, confidence: FlashcardConfidence) {
         viewModelScope.launch {
+            insightsStore.recordFlashcardConfidence(card.id, confidence)
             val allCards = (flashcards.value as? UiState.Success)?.data.orEmpty()
             val masteredCount = allCards
                 .filter { it.deckId == card.deckId }
                 .count { item ->
-                    val level = if (item.id == card.id) newMastery else item.masteryLevel
+                    val level = if (item.id == card.id) confidence.masteryLevel else item.masteryLevel
                     level >= 3L
                 }.toLong()
-            val res = repository.rateFlashcard(card, newMastery, masteredCount)
+            val res = repository.rateFlashcard(card, confidence.masteryLevel, masteredCount)
             if (res.isFailure) {
-                _actionMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Failed to save rating"
+                val err = res.exceptionOrNull()
+                if (!isGuestMode && OfflineSyncQueue.isTransientNetworkFailure(err)) {
+                    offlineSyncQueue?.enqueue(
+                        OfflineSyncQueue.flashcardRatingAction(
+                            cardId = card.id,
+                            deckId = card.deckId,
+                            front = card.front,
+                            back = card.back,
+                            reviewCount = card.reviewCount,
+                            newMastery = confidence.masteryLevel,
+                            masteredCount = masteredCount,
+                        )
+                    )
+                } else {
+                    _actionMessage.value = err?.localizedMessage ?: "Saved confidence locally"
+                }
+            }
+        }
+    }
+
+    fun rateFlashcard(card: Flashcard, newMastery: Long) {
+        rateFlashcardWithConfidence(card, FlashcardConfidence.fromMastery(newMastery))
+    }
+
+    fun flushPendingSyncNow() {
+        val queue = offlineSyncQueue ?: return
+        if (isGuestMode) return
+        viewModelScope.launch {
+            queue.flush { action ->
+                val obj = JSONObject(action.payloadJson)
+                when (action.type) {
+                    SyncActionType.USER_THEME -> {
+                        repository.updateUserTheme(AppThemeOption.fromId(obj.optString("themeId")))
+                    }
+                    SyncActionType.FOCUS_LOG -> {
+                        repository.recordFocusSession(
+                            subject = obj.optString("subject", "General Study"),
+                            durationMinutes = obj.optLong("durationMinutes", 25L),
+                            mode = TimerMode.fromName(obj.optString("mode")),
+                        )
+                    }
+                    SyncActionType.FLASHCARD_RATING -> {
+                        val card = Flashcard(
+                            id = obj.optString("cardId"),
+                            deckId = obj.optString("deckId"),
+                            front = obj.optString("front"),
+                            back = obj.optString("back"),
+                            reviewCount = obj.optLong("reviewCount", 0L),
+                        )
+                        repository.rateFlashcard(
+                            card = card,
+                            newMasteryLevel = obj.optLong("newMastery", 3L),
+                            masteredCountForDeck = obj.optLong("masteredCount", 0L),
+                        )
+                    }
+                    else -> Result.success(Unit)
+                }
             }
         }
     }

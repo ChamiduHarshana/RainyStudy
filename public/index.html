@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0D0B1A">
+  <meta name="description" content="RainyFocus by xCHAMi STUDIO — Calm Japanese Sakura, Rain & Twilight Sun focus app for students, crafted by Chamidu Harshana.">
+  <title>RainyFocus • xCHAMi STUDIO — Official Launch & Control Hub</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Serif+JP:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Ultra-Polished Sakura Neon Glass Preloader -->
+  <div id="preloader" class="preloader" role="status" aria-live="polite" aria-label="Loading RainyFocus studio">
+    <div class="preloader-backdrop"></div>
+    <div class="preloader-card glass-panel">
+      <div class="preloader-crest" aria-hidden="true">
+        <div class="crest-sun"></div>
+        <div class="crest-ring"></div>
+        <svg class="crest-svg" viewBox="0 0 64 64" fill="none">
+          <path d="M32 10C26 20 18 28 18 38C18 46.284 24.268 53 32 53C39.732 53 46 46.284 46 38C46 28 38 20 32 10Z" fill="url(#crestGrad)" stroke="rgba(255,255,255,0.65)" stroke-width="1.5"/>
+          <path d="M24 39C27 36.5 31 36.5 34 39C37 41.5 40 41.5 43 39" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
+          <defs>
+            <linearGradient id="crestGrad" x1="18" y1="10" x2="46" y2="53" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FF85B3"/>
+              <stop offset="55%" stop-color="#A78BFA"/>
+              <stop offset="100%" stop-color="#00F7FF"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <p class="preloader-jp" lang="ja">桜・静寂の集中スタジオ</p>
+      <h1 class="preloader-title">RainyFocus</h1>
+      <p class="preloader-studio">presented by <span>xCHAMi STUDIO</span></p>
+      <div class="preloader-progress-wrap" aria-hidden="true">
+        <div id="preloader-bar" class="preloader-progress-bar"></div>
+      </div>
+      <div class="preloader-meta">
+        <span id="preloader-status">Awakening sakura horizon...</span>
+        <span id="preloader-percent" class="mono">0%</span>
+      </div>
+      <button id="preloader-skip" type="button" class="btn-ghost-xs">Enter Studio</button>
+    </div>
+  </div>
+
+  <!-- Calm Atmospheric Background Layers (Non-blocking) -->
+  <div class="atmosphere-layers" aria-hidden="true">
+    <div class="orb orb-sakura"></div>
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-violet"></div>
+
+    <!-- Setting Sun on the Side Twilight Horizon -->
+    <div class="sunset-stage">
+      <div class="sunset-halo"></div>
+      <div class="sunset-sun"></div>
+      <div class="sunset-reflection"></div>
+    </div>
+
+    <!-- Flowing Twilight River Layer -->
+    <div class="river-stage">
+      <div class="river-horizon-glow"></div>
+      <canvas id="river-canvas"></canvas>
+    </div>
+
+    <!-- Falling Sakura Petals Canvas -->
+    <canvas id="sakura-canvas"></canvas>
+  </div>
+
+  <!-- Top Frosted Glass Navigation -->
+  <header class="site-header">
+    <nav class="glass-nav container" aria-label="Primary navigation">
+      <a href="#hero" class="brand-lockup">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect x="2" y="2" width="32" height="32" rx="10" fill="rgba(255,133,179,0.16)" stroke="rgba(255,255,255,0.28)"/>
+            <circle cx="18" cy="18" r="8" fill="url(#navSunGrad)"/>
+            <path d="M9 22C13 19.5 16 24.5 20 22C24 19.5 26 23 28 21.5" stroke="#00F7FF" stroke-width="1.6" stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="navSunGrad" x1="10" y1="10" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FF85B3"/>
+                <stop offset="100%" stop-color="#FF9E64"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>RainyFocus</strong>
+          <small>xCHAMi STUDIO</small>
+        </span>
+      </a>
+
+      <div class="nav-links" id="nav-links">
+        <a href="#features">Features</a>
+        <a href="#apps">Studio Apps</a>
+        <a href="#creator">Creator</a>
+        <a href="#donate">Donate</a>
+      </div>
+
+      <div class="nav-actions">
+        <span id="connection-pill" class="status-pill status-local" title="Backend registry connection status">
+          <span class="status-dot"></span>
+          <span id="connection-label">Local Preview</span>
+        </span>
+        <button id="open-admin-btn" type="button" class="btn-icon-glass" aria-label="Open xCHAMi STUDIO Admin Control">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+          <span class="btn-label-desktop">Control</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="main-content">
+    <!-- Live Announcement / Maintenance Banner -->
+    <section id="live-banner-wrap" class="container banner-wrap hidden" aria-live="polite">
+      <div id="live-banner" class="glass-banner">
+        <span id="live-banner-badge" class="banner-badge">LIVE</span>
+        <p id="live-banner-text" class="banner-text"></p>
+      </div>
+    </section>
+
+    <!-- Hero Launch Showcase -->
+    <section id="hero" class="hero-section container">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow-row">
+            <span class="pill-sakura">xCHAMi STUDIO • Official Launch</span>
+            <span id="hero-version-pill" class="pill-cyan mono">v2.4.0 • Build 20400</span>
+          </div>
+          <h1 class="hero-title">
+            Study Under <span class="text-gradient">Sakura Rain</span> &amp; Twilight Sunset
+          </h1>
+          <p id="hero-tagline" class="hero-subtitle">
+            RainyFocus v2 blends iOS frosted glassmorphism, a Horizon Sun/Moon Pomodoro dial, procedural calm audio, spaced-repetition flashcards, collaborative study rooms, and an AI tutor built for students.
+          </p>
+
+          <div class="hero-cta-row">
+            <a id="hero-download-btn" href="#apps" class="btn-primary-neon" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span id="hero-download-label">Download Latest APK</span>
+            </a>
+            <a href="#apps" class="btn-glass-secondary">All Studio Apps</a>
+            <a href="#donate" class="btn-glass-sakura">Support Studio</a>
+          </div>
+
+          <div class="hero-telemetry glass-card">
+            <div class="telemetry-item">
+              <span class="telemetry-label">Active App</span>
+              <strong id="hero-app-name">RainyFocus v2</strong>
+            </div>
+            <div class="telemetry-item">
+              <span class="telemetry-label">Theme Preset</span>
+              <strong id="hero-theme-preset" class="mono">SAKURA_SUNSET</strong>
+            </div>
+            <div class="telemetry-item">
+              <span class="telemetry-label">Release Status</span>
+              <strong id="hero-release-status">Live &amp; Ready</strong>
+            </div>
+            <div class="telemetry-item">
+              <span class="telemetry-label">Last Synced</span>
+              <strong id="hero-updated-at" class="mono">Just now</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive iOS Frosted Preview Widget -->
+        <aside class="hero-preview glass-panel" aria-label="Interactive RainyFocus preview">
+          <div class="preview-header">
+            <div class="preview-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <span class="preview-badge">Live Dial Preview</span>
+            <button id="preview-celestial-toggle" type="button" class="btn-chip-toggle" aria-pressed="false">
+              <span id="preview-celestial-label">Sun Mode</span>
+            </button>
+          </div>
+
+          <div id="preview-dial-stage" class="preview-dial-stage is-sun">
+            <div class="dial-ring">
+              <svg class="dial-svg" viewBox="0 0 220 220" aria-hidden="true">
+                <circle class="dial-track" cx="110" cy="110" r="96"/>
+                <circle id="dial-progress-circle" class="dial-progress" cx="110" cy="110" r="96"/>
+              </svg>
+              <div class="dial-horizon-window">
+                <div class="dial-sky"></div>
+                <div id="dial-celestial-orb" class="dial-orb"></div>
+                <div class="dial-sea"></div>
+                <div class="dial-time-overlay">
+                  <span id="preview-phase-label" class="dial-phase">Deep Focus</span>
+                  <span id="preview-timer-text" class="dial-timer mono">25:00</span>
+                  <span class="dial-subject">Combined Maths • Past Paper</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview-controls">
+            <button id="preview-timer-toggle" type="button" class="btn-glass-pill">Pause Demo</button>
+            <button id="preview-timer-reset" type="button" class="btn-glass-pill">Reset 25m</button>
+          </div>
+
+          <div class="preview-themes">
+            <span class="preview-themes-title">Atmosphere Presets</span>
+            <div class="theme-chip-row" role="group" aria-label="Preview atmosphere theme">
+              <button type="button" class="theme-chip is-active" data-preview-theme="sakura">Sakura</button>
+              <button type="button" class="theme-chip" data-preview-theme="rainy">Rainy</button>
+              <button type="button" class="theme-chip" data-preview-theme="river">River</button>
+              <button type="button" class="theme-chip" data-preview-theme="aurora">Aurora</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Core RainyFocus Features Bento Grid -->
+    <section id="features" class="section-block container">
+      <div class="section-head">
+        <span class="pill-cyan">Engineered for Deep Work</span>
+        <h2>Everything Inside RainyFocus v2</h2>
+        <p>Crafted to eliminate distractions with tactile iOS glass surfaces, responsive visuals, and offline-ready student tools.</p>
+      </div>
+
+      <div class="bento-grid">
+        <article class="glass-card feature-card">
+          <div class="feature-icon icon-sakura" aria-hidden="true">☀</div>
+          <h3>Horizon Sun &amp; Moon Dial</h3>
+          <p>Watch the sun or moon gently descend toward the sea horizon as your Pomodoro progresses, backed by a calm Distraction Check-In if you switch apps.</p>
+        </article>
+
+        <article class="glass-card feature-card">
+          <div class="feature-icon icon-cyan" aria-hidden="true">✦</div>
+          <h3>10-Theme Multi-Mixer</h3>
+          <p>Blend Rainy, Sakura Flower, River, Snow, Summer, Nature, Hima, and Zen Temple layers together with translucent frosted cards that stay razor-sharp.</p>
+        </article>
+
+        <article class="glass-card feature-card">
+          <div class="feature-icon icon-violet" aria-hidden="true">♫</div>
+          <h3>Procedural Calm Soundscape</h3>
+          <p>Built-in synthesized rain, soft thunder, ocean waves, forest breeze, warm lo-fi hum, and zen singing bowls play smoothly even completely offline.</p>
+        </article>
+
+        <article class="glass-card feature-card">
+          <div class="feature-icon icon-sakura" aria-hidden="true">❖</div>
+          <h3>3D Spaced-Repetition Flashcards</h3>
+          <p>Flip interactive study decks with tactile Again, Hard, Good, and Easy confidence ratings that automatically prioritize weak cards for exam mastery.</p>
+        </article>
+
+        <article class="glass-card feature-card">
+          <div class="feature-icon icon-cyan" aria-hidden="true">✧</div>
+          <h3>Multilingual AI Study Tutor</h3>
+          <p>Solve past papers, model papers, tutes, and uploaded question photos with step-by-step guidance across English, Sinhala, and Singlish.</p>
+        </article>
+
+        <article class="glass-card feature-card">
+          <div class="feature-icon icon-violet" aria-hidden="true">◈</div>
+          <h3>Live Collaborative Study Rooms</h3>
+          <p>Join friends using a 6-character invite code, sync group Pomodoro clocks in real time, share subjects, and celebrate daily streak progress.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Central Multi-App Registry Showcase -->
+    <section id="apps" class="section-block container">
+      <div class="section-head section-head-split">
+        <div>
+          <span class="pill-sakura">Central Firebase Registry</span>
+          <h2>xCHAMi STUDIO Apps</h2>
+          <p>Live release status, APK distribution links, feature flags, and remote config synced directly from Firestore <code class="mono">apps/{appId}</code>.</p>
+        </div>
+        <div class="apps-head-actions">
+          <button id="refresh-apps-btn" type="button" class="btn-glass-secondary">Sync Registry</button>
+        </div>
+      </div>
+
+      <div id="apps-grid" class="apps-grid" aria-live="polite"></div>
+    </section>
+
+    <!-- Creator, Studio & Page Photo Section -->
+    <section id="creator" class="section-block container">
+      <div class="creator-grid glass-panel">
+        <div class="creator-photo-frame">
+          <img id="page-photo-img" src="./assets/page-photo.jpg" alt="RainyFocus xCHAMi STUDIO serene sakura rain study desk overlooking a twilight river" loading="lazy">
+          <div id="page-photo-fallback" class="photo-fallback hidden" aria-hidden="true">
+            <span class="photo-fallback-jp" lang="ja">桜雨の書斎</span>
+            <p>xCHAMi STUDIO • Sakura Sunset Atmosphere</p>
+          </div>
+          <div class="photo-caption-pill">
+            <span>xCHAMi STUDIO • Page Photo</span>
+          </div>
+        </div>
+
+        <div class="creator-details">
+          <span class="pill-cyan">Creator &amp; Student Studio</span>
+          <h2>Chamidu Harshana</h2>
+          <p class="creator-role">Founder &amp; Developer at <strong>xCHAMi STUDIO</strong></p>
+          <p class="creator-bio">
+            Built from firsthand late-night study sessions to help fellow students stay calm, focused, and consistent without bloated ads or visual clutter.
+          </p>
+
+          <div class="creator-stream-box glass-card">
+            <span class="stream-label">Academic Focus</span>
+            <strong>A/L Science Stream — Combined Maths, Physics, and ICT</strong>
+          </div>
+
+          <div class="contact-actions">
+            <a href="mailto:chamiduharshana613@gmail.com" class="btn-glass-secondary">
+              <span>Email: chamiduharshana613@gmail.com</span>
+            </a>
+            <a href="https://wa.me/94741773522" target="_blank" rel="noopener noreferrer" class="btn-glass-sakura">
+              <span>WhatsApp: +94 74 177 3522</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dedicated Support & Donate Section -->
+    <section id="donate" class="section-block container">
+      <div class="donate-shell glass-panel">
+        <div class="section-head">
+          <span class="pill-sakura">Keep Studio Ad-Free</span>
+          <h2>Support xCHAMi STUDIO &amp; Chamidu Harshana</h2>
+          <p>Your support funds Firebase hosting, app releases, and continuous student-focused tools across every xCHAMi STUDIO app.</p>
+        </div>
+
+        <div class="donate-tiers">
+          <button type="button" class="donate-tier glass-card is-selected" data-tier="Sakura Matcha Boost (LKR 500 / $2)">
+            <span class="tier-emoji" aria-hidden="true">🍵</span>
+            <strong>Sakura Matcha</strong>
+            <span class="tier-amount">LKR 500 / $2</span>
+            <small>Fuels one late-night build &amp; study sprint</small>
+          </button>
+
+          <button type="button" class="donate-tier glass-card" data-tier="Cloud & Release Supporter (LKR 1,500 / $5)">
+            <span class="tier-emoji" aria-hidden="true">🌸</span>
+            <strong>Cloud Supporter</strong>
+            <span class="tier-amount">LKR 1,500 / $5</span>
+            <small>Helps cover Firebase sync &amp; student features</small>
+          </button>
+
+          <button type="button" class="donate-tier glass-card" data-tier="xCHAMi STUDIO Patron (LKR 3,000 / $10)">
+            <span class="tier-emoji" aria-hidden="true">✨</span>
+            <strong>Studio Patron</strong>
+            <span class="tier-amount">LKR 3,000 / $10</span>
+            <small>Accelerates RainyFocus v2 &amp; upcoming studio apps</small>
+          </button>
+        </div>
+
+        <div class="donate-action-bar glass-card">
+          <div class="donate-selected-info">
+            <span class="telemetry-label">Selected Contribution</span>
+            <strong id="donate-selected-label">Sakura Matcha Boost (LKR 500 / $2)</strong>
+            <small>Reach Chamidu directly via WhatsApp or Email for instant Sri Lankan bank / eZ Cash or international transfer details.</small>
+          </div>
+          <div class="donate-buttons">
+            <a id="donate-whatsapp-btn" href="https://wa.me/94741773522" target="_blank" rel="noopener noreferrer" class="btn-primary-neon">
+              Support via WhatsApp
+            </a>
+            <a id="donate-email-btn" href="mailto:chamiduharshana613@gmail.com" class="btn-glass-secondary">
+              Request via Email
+            </a>
+            <button id="copy-whatsapp-btn" type="button" class="btn-glass-sakura">Copy +94741773522</button>
+            <button id="copy-email-btn" type="button" class="btn-glass-secondary">Copy Email</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <div class="footer-glass glass-card">
+      <div>
+        <strong>RainyFocus</strong> • Presented by <strong>xCHAMi STUDIO</strong> • Crafted by <strong>Chamidu Harshana</strong>
+      </div>
+      <div class="footer-links">
+        <a href="mailto:chamiduharshana613@gmail.com">chamiduharshana613@gmail.com</a>
+        <span>•</span>
+        <a href="https://wa.me/94741773522" target="_blank" rel="noopener noreferrer">+94 74 177 3522</a>
+        <span>•</span>
+        <button id="footer-admin-btn" type="button" class="link-button">Studio Control</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Admin Control Modal / Drawer -->
+  <div id="admin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+    <div class="modal-backdrop" id="admin-modal-backdrop"></div>
+    <div class="modal-drawer glass-panel">
+      <div class="modal-header">
+        <div>
+          <span class="pill-cyan">xCHAMi STUDIO Remote Control</span>
+          <h2 id="admin-modal-title">Multi-App Control Center</h2>
+        </div>
+        <button id="close-admin-btn" type="button" class="btn-icon-glass" aria-label="Close Control Drawer">✕</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab is-active" data-tab="editor" role="tab" aria-selected="true">App Editor</button>
+        <button type="button" class="modal-tab" data-tab="auth" role="tab" aria-selected="false">Admin Sign-In</button>
+        <button type="button" class="modal-tab" data-tab="firebase" role="tab" aria-selected="false">Firebase Setup</button>
+      </div>
+
+      <!-- Tab 1: Multi-App Editor -->
+      <div id="tab-editor" class="modal-tab-panel">
+        <div id="editor-auth-notice" class="notice-box">
+          Sign in with verified admin account <strong class="mono">chamiduharshana613@gmail.com</strong> under the <strong>Admin Sign-In</strong> tab to publish live changes to Firestore.
+        </div>
+
+        <div class="editor-toolbar">
+          <div class="field-group">
+            <label for="admin-app-select">Select Registered App</label>
+            <select id="admin-app-select" class="glass-input"></select>
+          </div>
+          <div class="field-group field-inline-add">
+            <label for="new-app-id-input">Register New App ID</label>
+            <div class="inline-add-row">
+              <input id="new-app-id-input" type="text" class="glass-input mono" placeholder="e.g. xchami-notes-v1" pattern="[a-zA-Z0-9_-]{2,80}">
+              <button id="add-app-btn" type="button" class="btn-glass-secondary">+ Add App</button>
+            </div>
+          </div>
+        </div>
+
+        <form id="app-control-form" class="control-form">
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="ctrl-app-name">App Name</label>
+              <input id="ctrl-app-name" type="text" class="glass-input" required maxlength="80">
+            </div>
+            <div class="field-group">
+              <label for="ctrl-platform">Platform</label>
+              <input id="ctrl-platform" type="text" class="glass-input" required maxlength="40" placeholder="Android">
+            </div>
+            <div class="field-group">
+              <label for="ctrl-version-name">Version Name</label>
+              <input id="ctrl-version-name" type="text" class="glass-input mono" required maxlength="40" placeholder="2.4.0">
+            </div>
+            <div class="field-group">
+              <label for="ctrl-version-code">Version Code (Integer)</label>
+              <input id="ctrl-version-code" type="number" class="glass-input mono" required min="1" max="1000000">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="ctrl-tagline">Tagline</label>
+            <input id="ctrl-tagline" type="text" class="glass-input" maxlength="200">
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="ctrl-download-url">Latest APK / Release Download URL (https://)</label>
+              <input id="ctrl-download-url" type="url" class="glass-input mono" maxlength="1000" placeholder="https://github.com/.../RainyFocus.apk">
+            </div>
+            <div class="field-group">
+              <label for="ctrl-theme-preset">Active Theme Preset</label>
+              <select id="ctrl-theme-preset" class="glass-input mono">
+                <option value="SAKURA_SUNSET">SAKURA_SUNSET</option>
+                <option value="RAINY_ZEN">RAINY_ZEN</option>
+                <option value="RIVER_TWILIGHT">RIVER_TWILIGHT</option>
+                <option value="MIDNIGHT_AURORA">MIDNIGHT_AURORA</option>
+                <option value="ZEN_TEMPLE">ZEN_TEMPLE</option>
+                <option value="HIMA_FROST">HIMA_FROST</option>
+                <option value="FOREST_BREEZE">FOREST_BREEZE</option>
+                <option value="WARM_SUNSET">WARM_SUNSET</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="switch-row">
+            <label class="glass-switch">
+              <input id="ctrl-force-update" type="checkbox">
+              <span>Force Update Required</span>
+            </label>
+            <label class="glass-switch">
+              <input id="ctrl-maintenance-mode" type="checkbox">
+              <span>Maintenance Mode</span>
+            </label>
+            <label class="glass-switch">
+              <input id="ctrl-announcement-active" type="checkbox">
+              <span>Show Live Announcement Banner</span>
+            </label>
+          </div>
+
+          <div class="field-group">
+            <label for="ctrl-maintenance-msg">Maintenance Message</label>
+            <input id="ctrl-maintenance-msg" type="text" class="glass-input" maxlength="500" placeholder="Scheduled server sync upgrade in progress...">
+          </div>
+
+          <div class="field-group">
+            <label for="ctrl-announcement-text">Live Announcement Banner Text</label>
+            <input id="ctrl-announcement-text" type="text" class="glass-input" maxlength="500" placeholder="RainyFocus v2.4.0 is live with Sakura Sunset themes!">
+          </div>
+
+          <div class="field-group">
+            <label for="ctrl-changelog">Release Changelog</label>
+            <textarea id="ctrl-changelog" class="glass-input" rows="3" maxlength="2500"></textarea>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="ctrl-feature-flags">Feature Flags (JSON)</label>
+              <textarea id="ctrl-feature-flags" class="glass-input mono" rows="4"></textarea>
+            </div>
+            <div class="field-group">
+              <label for="ctrl-remote-config">Remote Config Keys (JSON)</label>
+              <textarea id="ctrl-remote-config" class="glass-input mono" rows="4"></textarea>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button id="publish-app-btn" type="submit" class="btn-primary-neon">Publish Live to Firebase</button>
+            <button id="delete-app-btn" type="button" class="btn-danger-glass">Delete Selected App</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tab 2: Firebase Admin Auth -->
+      <div id="tab-auth" class="modal-tab-panel hidden">
+        <div id="auth-status-card" class="glass-card auth-card">
+          <span class="telemetry-label">Authentication State</span>
+          <strong id="auth-user-display">Not signed in</strong>
+          <small id="auth-role-hint">Only verified admin email chamiduharshana613@gmail.com (or admins/{uid}) can write to apps/{appId}.</small>
+        </div>
+
+        <form id="admin-login-form" class="control-form">
+          <div class="field-group">
+            <label for="login-email">Admin Email</label>
+            <input id="login-email" type="email" class="glass-input" value="chamiduharshana613@gmail.com" required autocomplete="username">
+          </div>
+          <div class="field-group">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" class="glass-input" required autocomplete="current-password" placeholder="Enter Firebase Auth password">
+          </div>
+          <div class="form-actions">
+            <button id="login-submit-btn" type="submit" class="btn-primary-neon">Sign In with Email</button>
+            <button id="logout-btn" type="button" class="btn-glass-secondary hidden">Sign Out</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tab 3: Firebase Hosting & Web SDK Config -->
+      <div id="tab-firebase" class="modal-tab-panel hidden">
+        <div class="glass-card setup-guide">
+          <h3>Firebase Hosting &amp; Live Config</h3>
+          <p>
+            When deployed on <strong>Firebase Hosting</strong>, this site auto-loads <code class="mono">/__/firebase/init.json</code> automatically and binds to Firestore database <code class="mono">ai-studio-android-rainyfoc-84b59ee1-4936-40d1-9aa9-9a9add711048</code>.
+          </p>
+          <ol class="setup-steps">
+            <li>Enable <strong>Email/Password</strong> sign-in in Firebase Console &amp; create user <code class="mono">chamiduharshana613@gmail.com</code> (mark verified or add their UID under <code class="mono">admins/{uid}</code>).</li>
+            <li>Deploy site &amp; rules via <code class="mono">firebase deploy --only hosting,firestore:rules</code>.</li>
+            <li>Testing locally outside Firebase Hosting? Paste your Web App SDK config JSON below (stored only in this browser's local storage).</li>
+          </ol>
+        </div>
+
+        <form id="firebase-config-form" class="control-form">
+          <div class="field-group">
+            <label for="fb-database-id">Firestore Database ID</label>
+            <input id="fb-database-id" type="text" class="glass-input mono" value="ai-studio-android-rainyfoc-84b59ee1-4936-40d1-9aa9-9a9add711048">
+          </div>
+          <div class="field-group">
+            <label for="fb-config-json">Firebase Web SDK Config JSON (Optional for non-Hosting preview)</label>
+            <textarea id="fb-config-json" class="glass-input mono" rows="6" placeholder='{"apiKey":"...","authDomain":"my-project-1693741678304.firebaseapp.com","projectId":"my-project-1693741678304","appId":"..."}'></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary-neon">Save &amp; Reconnect Firebase</button>
+            <button id="reset-fb-config-btn" type="button" class="btn-glass-secondary">Clear Local Override</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback Notification -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

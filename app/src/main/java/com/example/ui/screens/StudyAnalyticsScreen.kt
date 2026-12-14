@@ -72,12 +72,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.models.DailyStudyPoint
 import com.example.models.ExamCountdown
 import com.example.models.StudyAnalyticsSummary
+import com.example.models.StudyReflection
 import com.example.models.SyllabusTopic
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPill
 import com.example.ui.components.GlassTextField
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StudyHeatmapCard
+import com.example.ui.components.SubjectProgressRing
 import com.example.ui.theme.LocalGlassPalette
 import com.example.viewmodel.RainyFocusViewModel
 import java.text.SimpleDateFormat
@@ -95,6 +97,7 @@ fun StudyAnalyticsScreen(
     val analytics by viewModel.analyticsSummary.collectAsStateWithLifecycle()
     val countdown by viewModel.examCountdown.collectAsStateWithLifecycle()
     val syllabus by viewModel.syllabusTopics.collectAsStateWithLifecycle()
+    val reflections by viewModel.studyReflections.collectAsStateWithLifecycle()
     val timerState by viewModel.timerState.collectAsStateWithLifecycle()
 
     var showExamDialog by remember { mutableStateOf(false) }
@@ -229,6 +232,12 @@ fun StudyAnalyticsScreen(
         // Subject-Wise Distribution
         item {
             SubjectBreakdownCard(analytics = analytics)
+        }
+
+        if (reflections.isNotEmpty()) {
+            item {
+                StudyReflectionsCard(reflections = reflections.take(5))
+            }
         }
 
         // Exam Countdown Card
@@ -569,16 +578,16 @@ private fun WeeklyHoursChartCard(
 private fun SubjectBreakdownCard(analytics: StudyAnalyticsSummary) {
     val palette = LocalGlassPalette.current
     GlassCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
-                text = "Subject Time Distribution",
+                text = "Subject Progress Rings",
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.textPrimary,
             )
 
             if (analytics.subjectBreakdown.isEmpty()) {
                 Text(
-                    text = "Complete a focus session to see your subject breakdown here.",
+                    text = "Complete a focus session to see your subject progress rings here.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary,
                 )
@@ -591,6 +600,38 @@ private fun SubjectBreakdownCard(analytics: StudyAnalyticsSummary) {
                     palette.orbPrimary,
                     palette.orbSecondary,
                 )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    analytics.subjectBreakdown.forEachIndexed { index, slice ->
+                        val color = barColors[index % barColors.size]
+                        val pct = (slice.fraction * 100f).toInt()
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            SubjectProgressRing(
+                                progress = slice.fraction.coerceAtLeast(0.06f),
+                                color = color,
+                                centerLabel = "$pct%",
+                                ringSize = 62.dp,
+                                strokeWidth = 6.dp,
+                            )
+                            Text(
+                                text = slice.subject,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
                 analytics.subjectBreakdown.forEachIndexed { index, slice ->
                     val color = barColors[index % barColors.size]
                     val pct = (slice.fraction * 100f).toInt()
@@ -631,6 +672,49 @@ private fun SubjectBreakdownCard(analytics: StudyAnalyticsSummary) {
                                     .background(color),
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudyReflectionsCard(reflections: List<StudyReflection>) {
+    val palette = LocalGlassPalette.current
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "Focus Check-In Reflections",
+                style = MaterialTheme.typography.titleLarge,
+                color = palette.textPrimary,
+            )
+            reflections.forEach { ref ->
+                GlassCard(
+                    contentPadding = PaddingValues(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = ref.subject,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.accentPrimary,
+                            )
+                            Text(
+                                text = "${ref.durationMinutes}m",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary,
+                            )
+                        }
+                        Text(
+                            text = ref.note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textPrimary,
+                        )
                     }
                 }
             }

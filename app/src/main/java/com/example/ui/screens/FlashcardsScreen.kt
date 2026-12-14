@@ -1,9 +1,13 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,23 +30,23 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -54,7 +58,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.models.Flashcard
+import com.example.models.FlashcardConfidence
 import com.example.models.FlashcardDeck
+import com.example.models.FlashcardSrsEntry
 import com.example.models.UiState
 import com.example.ui.components.AiDeckGeneratorDialog
 import com.example.ui.components.GlassCard
@@ -79,6 +85,7 @@ fun FlashcardsScreen(
     val haptic = LocalHapticFeedback.current
     val decksState by viewModel.decks.collectAsStateWithLifecycle()
     val cardsState by viewModel.flashcards.collectAsStateWithLifecycle()
+    val srsMap by viewModel.flashcardSrsMap.collectAsStateWithLifecycle()
 
     var selectedDeckId by remember { mutableStateOf<String?>(null) }
     var isStudying by remember { mutableStateOf(false) }
@@ -101,9 +108,10 @@ fun FlashcardsScreen(
         FlashcardStudyMode(
             deck = selectedDeck,
             cards = deckCards,
-            onRateCard = { card, mastery ->
+            srsMap = srsMap,
+            onRateCard = { card, confidence ->
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                viewModel.rateFlashcard(card, mastery)
+                viewModel.rateFlashcardWithConfidence(card, confidence)
             },
             onExit = { isStudying = false },
         )
@@ -115,6 +123,7 @@ fun FlashcardsScreen(
         DeckDetailView(
             deck = selectedDeck,
             cards = deckCards,
+            srsMap = srsMap,
             onBack = { selectedDeckId = null },
             onStartStudy = { isStudying = true },
             onAddCard = {
@@ -333,6 +342,7 @@ fun FlashcardsScreen(
 private fun DeckDetailView(
     deck: FlashcardDeck,
     cards: List<Flashcard>,
+    srsMap: Map<String, FlashcardSrsEntry>,
     onBack: () -> Unit,
     onStartStudy: () -> Unit,
     onAddCard: () -> Unit,
@@ -340,6 +350,16 @@ private fun DeckDetailView(
     onDeleteCard: (Flashcard) -> Unit,
 ) {
     val palette = LocalGlassPalette.current
+    val prioritizedCards = remember(cards, srsMap) {
+        prioritizeFlashcardsForSrs(cards, srsMap)
+    }
+    val priorityDueCount = remember(prioritizedCards, srsMap) {
+        prioritizedCards.count { card ->
+            val conf = srsMap[card.id]?.confidence
+            conf == FlashcardConfidence.AGAIN || conf == FlashcardConfidence.HARD
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -361,7 +381,12 @@ private fun DeckDetailView(
                     }
                     Column {
                         Text(deck.title, style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-                        Text("${deck.subject} • ${cards.size} cards", style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+                        val dueSummary = if (priorityDueCount > 0) " • $priorityDueCount priority review" else ""
+                        Text(
+                            text = "${deck.subject} • ${cards.size} cards$dueSummary",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary,
+                        )
                     }
                 }
                 GlassPrimaryButton(
@@ -376,7 +401,11 @@ private fun DeckDetailView(
         if (cards.isNotEmpty()) {
             item {
                 GlassPrimaryButton(
-                    text = "Start 3D Study Session (${cards.size})",
+                    text = if (priorityDueCount > 0) {
+                        "Start Spaced Revision ($priorityDueCount Priority)"
+                    } else {
+                        "Start 3D Study Session (${cards.size})"
+                    },
                     icon = Icons.Rounded.School,
                     onClick = onStartStudy,
                     modifier = Modifier
@@ -396,11 +425,25 @@ private fun DeckDetailView(
                 )
             }
         } else {
-            items(cards, key = { it.id }) { card ->
-                val masteryLabel = when {
-                    card.masteryLevel >= 4L -> "Mastered"
-                    card.masteryLevel >= 2L -> "Learning"
-                    else -> "New"
+            items(prioritizedCards, key = { it.id }) { card ->
+                val srs = srsMap[card.id]
+                val confidence = srs?.confidence ?: if (card.masteryLevel > 0L) {
+                    FlashcardConfidence.fromMastery(card.masteryLevel)
+                } else null
+                val reviews = maxOf(card.reviewCount, srs?.localReviewCount ?: 0L)
+                val badgeText = when (confidence) {
+                    FlashcardConfidence.AGAIN -> "Again • Priority"
+                    FlashcardConfidence.HARD -> "Hard • Review Soon"
+                    FlashcardConfidence.GOOD -> "Good • ${reviews}x"
+                    FlashcardConfidence.EASY -> "Easy • Mastered"
+                    null -> "New"
+                }
+                val badgeColor = when (confidence) {
+                    FlashcardConfidence.AGAIN -> palette.errorColor
+                    FlashcardConfidence.HARD -> palette.warningColor
+                    FlashcardConfidence.GOOD -> palette.accentPrimary
+                    FlashcardConfidence.EASY -> palette.successColor
+                    null -> palette.accentSecondary
                 }
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -410,9 +453,9 @@ private fun DeckDetailView(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             GlassPill(
-                                text = masteryLabel,
-                                selected = card.masteryLevel >= 3L,
-                                accentOverride = if (card.masteryLevel >= 3L) palette.successColor else palette.accentSecondary,
+                                text = badgeText,
+                                selected = confidence != null,
+                                accentOverride = badgeColor,
                             )
                             Row {
                                 IconButton(onClick = { onEditCard(card) }) {
@@ -436,17 +479,27 @@ private fun DeckDetailView(
 private fun FlashcardStudyMode(
     deck: FlashcardDeck,
     cards: List<Flashcard>,
-    onRateCard: (Flashcard, Long) -> Unit,
+    srsMap: Map<String, FlashcardSrsEntry>,
+    onRateCard: (Flashcard, FlashcardConfidence) -> Unit,
     onExit: () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current.density
-    var currentIndex by remember { mutableIntStateOf(0) }
-    var flipped by remember { mutableStateOf(false) }
 
-    val safeIndex = currentIndex.coerceIn(0, (cards.size - 1).coerceAtLeast(0))
-    val currentCard = cards.getOrNull(safeIndex)
+    val sessionQueue = remember(deck.id) {
+        mutableStateListOf<Flashcard>().apply {
+            addAll(prioritizeFlashcardsForSrs(cards, srsMap))
+        }
+    }
+    val requeueCounts = remember(deck.id) { mutableStateMapOf<String, Int>() }
+
+    var currentIndex by remember(deck.id) { mutableIntStateOf(0) }
+    var flipped by remember(deck.id) { mutableStateOf(false) }
+    var hasFlippedCurrent by remember(deck.id) { mutableStateOf(false) }
+
+    val safeIndex = currentIndex.coerceIn(0, (sessionQueue.size - 1).coerceAtLeast(0))
+    val currentCard = sessionQueue.getOrNull(safeIndex)
 
     val rotation by animateFloatAsState(
         targetValue = if (flipped) 180f else 0f,
@@ -471,7 +524,7 @@ private fun FlashcardStudyMode(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(deck.title, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                 Text(
-                    text = "Card ${safeIndex + 1} of ${cards.size}",
+                    text = "Card ${safeIndex + 1} of ${sessionQueue.size}",
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textSecondary,
                 )
@@ -481,12 +534,16 @@ private fun FlashcardStudyMode(
 
         if (currentCard != null) {
             val showingBack = rotation > 90f
+            val srsEntry = srsMap[currentCard.id]
+            val reviewCount = maxOf(currentCard.reviewCount, srsEntry?.localReviewCount ?: 0L)
+
             GlassCard(
                 strong = true,
                 glowColor = if (showingBack) palette.accentSecondary else palette.accentPrimary,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     flipped = !flipped
+                    hasFlippedCurrent = true
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -511,12 +568,23 @@ private fun FlashcardStudyMode(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.padding(12.dp),
                     ) {
-                        GlassPill(
-                            text = if (showingBack) "ANSWER" else "QUESTION",
-                            leadingIcon = Icons.Rounded.Flip,
-                            selected = true,
-                            accentOverride = if (showingBack) palette.accentSecondary else palette.accentPrimary,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GlassPill(
+                                text = if (showingBack) "ANSWER" else "QUESTION",
+                                leadingIcon = Icons.Rounded.Flip,
+                                selected = true,
+                                accentOverride = if (showingBack) palette.accentSecondary else palette.accentPrimary,
+                            )
+                            if (reviewCount > 0L) {
+                                GlassPill(
+                                    text = "Reviews: $reviewCount",
+                                    selected = false,
+                                )
+                            }
+                        }
                         Text(
                             text = if (showingBack) currentCard.back else currentCard.front,
                             style = MaterialTheme.typography.headlineMedium,
@@ -524,7 +592,7 @@ private fun FlashcardStudyMode(
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            text = if (showingBack) "Rate your recall below" else "Tap card to reveal answer",
+                            text = if (hasFlippedCurrent) "Choose recall confidence below" else "Tap card to reveal answer",
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.textSecondary,
                         )
@@ -532,46 +600,115 @@ private fun FlashcardStudyMode(
                 }
             }
 
-            // Mastery rating buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            if (!hasFlippedCurrent) {
+                GlassCard(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        flipped = true
+                        hasFlippedCurrent = true
+                    },
+                    contentPadding = PaddingValues(vertical = 14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reveal_flashcard_answer_cta"),
+                ) {
+                    Text(
+                        text = "Tap card to reveal answer & rate recall",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.accentPrimary,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = hasFlippedCurrent,
+                enter = fadeIn(tween(200)) + expandVertically(),
+                exit = fadeOut(tween(150)),
             ) {
-                val ratings = listOf(
-                    Triple("Again", 1L, palette.errorColor),
-                    Triple("Hard", 2L, palette.warningColor),
-                    Triple("Good", 3L, palette.accentPrimary),
-                    Triple("Easy", 5L, palette.successColor),
-                )
-                ratings.forEach { (label, level, color) ->
-                    GlassCard(
-                        glowColor = color,
-                        onClick = {
-                            onRateCard(currentCard, level)
-                            flipped = false
-                            if (currentIndex + 1 < cards.size) {
-                                currentIndex++
-                            } else {
-                                onExit()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val ratings: List<Pair<FlashcardConfidence, Color>> = listOf(
+                        FlashcardConfidence.AGAIN to palette.errorColor,
+                        FlashcardConfidence.HARD to palette.warningColor,
+                        FlashcardConfidence.GOOD to palette.accentPrimary,
+                        FlashcardConfidence.EASY to palette.successColor,
+                    )
+                    ratings.forEach { (confidence, color) ->
+                        GlassCard(
+                            glowColor = color,
+                            onClick = {
+                                onRateCard(currentCard, confidence)
+                                val priorRequeues = requeueCounts[currentCard.id] ?: 0
+                                if (confidence == FlashcardConfidence.AGAIN && priorRequeues < 2) {
+                                    requeueCounts[currentCard.id] = priorRequeues + 1
+                                    val insertAt = (currentIndex + 3).coerceAtMost(sessionQueue.size)
+                                    sessionQueue.add(insertAt, currentCard)
+                                } else if (confidence == FlashcardConfidence.HARD && priorRequeues == 0 && (sessionQueue.size - currentIndex) > 3) {
+                                    requeueCounts[currentCard.id] = 1
+                                    val insertAt = (currentIndex + 5).coerceAtMost(sessionQueue.size)
+                                    sessionQueue.add(insertAt, currentCard)
+                                }
+                                flipped = false
+                                hasFlippedCurrent = false
+                                if (currentIndex + 1 < sessionQueue.size) {
+                                    currentIndex++
+                                } else {
+                                    onExit()
+                                }
+                            },
+                            contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("rate_${confidence.name.lowercase()}"),
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = confidence.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = color,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = confidence.intervalHint,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary,
+                                )
                             }
-                        },
-                        contentPadding = PaddingValues(vertical = 12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("rate_${label.lowercase()}"),
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = color,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private fun prioritizeFlashcardsForSrs(
+    cards: List<Flashcard>,
+    srsMap: Map<String, FlashcardSrsEntry>,
+): List<Flashcard> {
+    val now = System.currentTimeMillis()
+    return cards.sortedWith(
+        compareBy<Flashcard>(
+            { card ->
+                val entry = srsMap[card.id]
+                when (entry?.confidence) {
+                    FlashcardConfidence.AGAIN -> 0
+                    FlashcardConfidence.HARD -> 1
+                    null -> if (card.masteryLevel <= 1L) 2 else if (card.masteryLevel == 2L) 3 else 4
+                    FlashcardConfidence.GOOD -> if (entry.nextDueEpochMs <= now) 2 else 4
+                    FlashcardConfidence.EASY -> if (entry.nextDueEpochMs <= now) 3 else 5
+                }
+            },
+            { card -> srsMap[card.id]?.nextDueEpochMs ?: 0L },
+            { card -> card.masteryLevel },
+        )
+    )
 }
 
 @Composable

@@ -328,3 +328,61 @@ test("Collaborative Study Rooms: create, atomic join batch, collaborative timer 
   // Bob cannot delete Alice's room
   await assertFails(bobRoomRef.delete());
 });
+
+test("Central Multi-App Registry (/apps/{appId}): public read, non-admin denied, verified admin write & URL validation", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext("chami_admin_uid", {
+    email: "chamiduharshana613@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const past = new Date(Date.now() - 5000);
+
+  const validPayload = {
+    appId: "rainyfocus-v2",
+    appName: "RainyFocus v2",
+    tagline: "Calm Japanese Sakura Focus Studio",
+    studioName: "xCHAMi STUDIO",
+    platform: "Android",
+    versionName: "2.4.0",
+    versionCode: 20400,
+    downloadUrl: "https://github.com/xchami-studio/rainyfocus/releases/download/v2.4.0/RainyFocus-v2.4.0.apk",
+    changelog: "Horizon Sun/Moon Pomodoro dial, 10-theme mixer, SRS flashcards, and Gemini AI Tutor.",
+    forceUpdate: false,
+    maintenanceMode: false,
+    maintenanceMessage: "",
+    announcementActive: true,
+    announcementText: "RainyFocus v2.4.0 is live with Sakura Sunset themes!",
+    activeThemePreset: "SAKURA_SUNSET",
+    featureFlags: { aiTutor: true, studyRooms: true, soundscapeEngine: true },
+    remoteConfig: { minSupportedCode: 20000, defaultFocusMinutes: 25 },
+    updatedBy: "chamiduharshana613@gmail.com",
+    updatedAt: past,
+  };
+
+  // Non-admin cannot create or update
+  await assertFails(unauthDb.collection("apps").doc("rainyfocus-v2").set(validPayload));
+  await assertFails(aliceDb.collection("apps").doc("rainyfocus-v2").set(validPayload));
+
+  // Verified admin cannot write unsafe javascript: URL
+  await assertFails(
+    adminDb.collection("apps").doc("rainyfocus-v2").set({
+      ...validPayload,
+      downloadUrl: "javascript:alert(1)",
+    })
+  );
+
+  // Verified admin succeeds with valid payload
+  await assertSucceeds(adminDb.collection("apps").doc("rainyfocus-v2").set(validPayload));
+
+  // Public visitors can read and list studio apps
+  await assertSucceeds(unauthDb.collection("apps").doc("rainyfocus-v2").get());
+  await assertSucceeds(unauthDb.collection("apps").get());
+
+  // Non-admin cannot delete
+  await assertFails(aliceDb.collection("apps").doc("rainyfocus-v2").delete());
+});
+

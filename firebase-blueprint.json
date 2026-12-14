@@ -157,6 +157,33 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["roomId", "uid", "authorName", "message", "type", "memberUids", "createdAt"]
+    },
+    "AppControlConfig": {
+      "title": "AppControlConfig",
+      "description": "Centralized remote configuration, APK release details, feature flags, and announcement banner for xCHAMi STUDIO apps",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "studioName": { "type": "string" },
+        "platform": { "type": "string" },
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "downloadUrl": { "type": "string" },
+        "changelog": { "type": "string" },
+        "forceUpdate": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string" },
+        "announcementActive": { "type": "boolean" },
+        "announcementText": { "type": "string" },
+        "activeThemePreset": { "type": "string" },
+        "featureFlags": { "type": "object" },
+        "remoteConfig": { "type": "object" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appId", "appName", "tagline", "versionName", "versionCode", "downloadUrl", "changelog", "forceUpdate", "maintenanceMode", "maintenanceMessage", "announcementActive", "announcementText", "activeThemePreset", "featureFlags", "remoteConfig", "updatedAt"]
     }
   },
   "firestore": {
@@ -195,6 +222,10 @@
     "/study_rooms/{roomId}/activities/{activityId}": {
       "schema": { "$ref": "#/entities/RoomActivity" },
       "description": "Study room activity feed"
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/AppControlConfig" },
+      "description": "Public read, admin-managed remote config and APK release registry for all xCHAMi STUDIO apps"
     }
   }
 }

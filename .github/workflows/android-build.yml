@@ -1,0 +1,198 @@
+name: RainyFocus v2 Android CI/CD
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: "Build variant (auto uses release if keystore secrets exist, otherwise debug)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - release
+          - debug
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build RainyFocus v2 APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set Up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set Up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Gradle Wrapper Executable
+        run: chmod +x ./gradlew
+
+      - name: Inject Firebase Configuration
+        env:
+          FIREBASE_JSON: ${{ secrets.FIREBASE_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -n "${FIREBASE_JSON:-}" ]; then
+            trimmed="$(printf '%s' "$FIREBASE_JSON" | tr -d '[:space:]')"
+            if [[ "$trimmed" == \{* ]]; then
+              printf '%s\n' "$FIREBASE_JSON" > app/google-services.json
+            else
+              printf '%s' "$FIREBASE_JSON" | base64 --decode > app/google-services.json
+            fi
+            python3 -c 'import json; json.load(open("app/google-services.json", "r", encoding="utf-8"))'
+            echo "FIREBASE_JSON_CLEANUP=true" >> "$GITHUB_ENV"
+            echo "Injected valid app/google-services.json from FIREBASE_JSON secret."
+          elif [ -f app/google-services.json ]; then
+            echo "FIREBASE_JSON secret not set; using existing app/google-services.json."
+          else
+            echo "FIREBASE_JSON secret not set and no google-services.json found; relying on MissingGoogleServicesStrategy.WARN fallback."
+          fi
+
+      - name: Prepare Environment File
+        run: |
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          elif [ ! -f .env ]; then
+            touch .env
+          fi
+
+      - name: Configure Signing Mode
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          REQUESTED_VARIANT: ${{ inputs.build_variant || 'auto' }}
+        run: |
+          set -euo pipefail
+          has_signing="false"
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            has_signing="true"
+          fi
+
+          if [ "$REQUESTED_VARIANT" = "release" ] && [ "$has_signing" != "true" ]; then
+            echo "::error::Release build requested, but KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_PASSWORD secrets are missing."
+            exit 1
+          fi
+
+          if [ "$REQUESTED_VARIANT" != "debug" ] && [ "$has_signing" = "true" ]; then
+            keystore_file="${{ github.workspace }}/release-keystore.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keystore_file"
+
+            alias_name="${KEY_ALIAS:-upload}"
+            if [ "$alias_name" != "upload" ]; then
+              if ! keytool -list -keystore "$keystore_file" -alias upload -storepass "$KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+                keytool -changealias -noprompt \
+                  -keystore "$keystore_file" \
+                  -alias "$alias_name" \
+                  -destalias "upload" \
+                  -storepass "$KEYSTORE_PASSWORD" \
+                  -keypass "$KEY_PASSWORD"
+              fi
+            fi
+
+            {
+              echo "BUILD_MODE=release"
+              echo "KEYSTORE_PATH=$keystore_file"
+              echo "STORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Configured signed release APK build."
+          else
+            if [ ! -f debug.keystore ]; then
+              if [ -f debug.keystore.base64 ]; then
+                base64 --decode debug.keystore.base64 > debug.keystore
+              else
+                keytool -genkeypair -v -noprompt \
+                  -keystore debug.keystore \
+                  -alias androiddebugkey \
+                  -keyalg RSA \
+                  -keysize 2048 \
+                  -validity 10000 \
+                  -storepass android \
+                  -keypass android \
+                  -dname "CN=Android Debug,O=Android,C=US"
+              fi
+            fi
+            echo "BUILD_MODE=debug" >> "$GITHUB_ENV"
+            echo "Signing secrets not configured (or debug selected); using debug APK fallback."
+          fi
+
+      - name: Build Android APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          if [ "$BUILD_MODE" = "release" ]; then
+            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+            src_apk="$(find app/build/outputs/apk/release -maxdepth 2 -type f -name '*.apk' | head -n 1)"
+          else
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            src_apk="$(find app/build/outputs/apk/debug -maxdepth 2 -type f -name '*.apk' | head -n 1)"
+          fi
+
+          if [ -z "${src_apk:-}" ] || [ ! -f "$src_apk" ]; then
+            echo "::error::Built APK could not be found."
+            exit 1
+          fi
+
+          version_label="${GITHUB_REF_NAME:-main}"
+          safe_label="$(printf '%s' "$version_label" | tr -c 'a-zA-Z0-9._-' '-')"
+          out_name="RainyFocus-v2-${safe_label}-${BUILD_MODE}.apk"
+          cp "$src_apk" "dist/${out_name}"
+          (cd dist && sha256sum "$out_name" > SHA256SUMS.txt)
+          {
+            echo "APK_PATH=dist/${out_name}"
+            echo "APK_NAME=${out_name}"
+          } >> "$GITHUB_ENV"
+          echo "Packaged ${out_name}"
+
+      - name: Clean Up Ephemeral Secrets from Workspace
+        if: always()
+        run: |
+          rm -f "${{ github.workspace }}/release-keystore.jks" debug.keystore .env
+          if [ -n "${FIREBASE_JSON_CLEANUP:-}" ]; then
+            rm -f app/google-services.json
+          fi
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RainyFocus-v2-${{ env.BUILD_MODE }}-APK
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "RainyFocus ${{ github.ref_name }} • xCHAMi STUDIO"
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS.txt

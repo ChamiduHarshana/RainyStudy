@@ -72,6 +72,7 @@ import com.example.models.RoomTimerSyncMode
 import com.example.models.StudyRoom
 import com.example.models.StudyRoomSnapshot
 import com.example.models.UiState
+import com.example.services.OfflineSyncStatus
 import com.example.services.StudyRoomSyncMode
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassModalBottomSheet
@@ -80,6 +81,7 @@ import com.example.ui.components.GlassPrimaryButton
 import com.example.ui.components.GlassTextField
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StudyDeskEmptyState
+import com.example.ui.components.SyncStatusIndicatorPill
 import com.example.ui.theme.LocalGlassPalette
 import com.example.viewmodel.StudyRoomsViewModel
 
@@ -103,6 +105,8 @@ fun StudyRoomsScreen(
     val haptic = LocalHapticFeedback.current
     val selectedCode by viewModel.selectedRoomCode.collectAsStateWithLifecycle()
     val syncMode by viewModel.syncMode.collectAsStateWithLifecycle()
+    val offlineSyncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+    val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val myRoomsState by viewModel.myRooms.collectAsStateWithLifecycle()
     val snapshotState by viewModel.activeRoomSnapshot.collectAsStateWithLifecycle()
     val displayRemaining by viewModel.displayRemainingSeconds.collectAsStateWithLifecycle()
@@ -119,6 +123,9 @@ fun StudyRoomsScreen(
             roomCode = selectedCode.orEmpty(),
             snapshotState = snapshotState,
             syncMode = syncMode,
+            offlineSyncStatus = offlineSyncStatus,
+            pendingSyncCount = pendingSyncCount,
+            onFlushSync = { viewModel.flushRoomSyncQueue() },
             currentUserId = viewModel.currentUserId,
             remainingSeconds = displayRemaining,
             userDisplayName = userDisplayName,
@@ -194,9 +201,9 @@ fun StudyRoomsScreen(
                             SyncStatusBadge(syncMode = syncMode)
                             Text(
                                 text = if (syncMode == StudyRoomSyncMode.LIVE_CLOUD) {
-                                    "Multi-device real-time sync active"
+                                    "Multi-device real-time sync"
                                 } else {
-                                    "Interactive preview with simulated buddies"
+                                    "Interactive local buddies"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.textSecondary,
@@ -204,6 +211,11 @@ fun StudyRoomsScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        SyncStatusIndicatorPill(
+                            status = offlineSyncStatus,
+                            pendingCount = pendingSyncCount,
+                            onClick = { viewModel.flushRoomSyncQueue() },
+                        )
                     }
 
                     if (isGuestMode) {
@@ -475,6 +487,9 @@ private fun RoomSnapshotRoute(
     roomCode: String,
     snapshotState: UiState<StudyRoomSnapshot>,
     syncMode: StudyRoomSyncMode,
+    offlineSyncStatus: OfflineSyncStatus,
+    pendingSyncCount: Int,
+    onFlushSync: () -> Unit,
     currentUserId: String,
     remainingSeconds: Long,
     userDisplayName: String,
@@ -587,6 +602,9 @@ private fun RoomSnapshotRoute(
                     participants = snapshotState.data.participants,
                     activities = snapshotState.data.activities,
                     syncMode = syncMode,
+                    offlineSyncStatus = offlineSyncStatus,
+                    pendingSyncCount = pendingSyncCount,
+                    onFlushSync = onFlushSync,
                     currentUserId = currentUserId,
                     remainingSeconds = remainingSeconds,
                     userDisplayName = userDisplayName,
@@ -616,6 +634,9 @@ private fun RoomDetailScreen(
     participants: List<RoomParticipant>,
     activities: List<RoomActivity>,
     syncMode: StudyRoomSyncMode,
+    offlineSyncStatus: OfflineSyncStatus,
+    pendingSyncCount: Int,
+    onFlushSync: () -> Unit,
     currentUserId: String,
     remainingSeconds: Long,
     userDisplayName: String,
@@ -718,11 +739,18 @@ private fun RoomDetailScreen(
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SyncStatusBadge(syncMode = syncMode)
+                    SyncStatusIndicatorPill(
+                        status = offlineSyncStatus,
+                        pendingCount = pendingSyncCount,
+                        onClick = onFlushSync,
+                    )
                     GlassPill(
                         text = "${participants.size} online",
                         leadingIcon = Icons.Rounded.Groups,

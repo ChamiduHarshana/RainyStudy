@@ -70,8 +70,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.models.FocusSessionLog
 import com.example.models.TimerMode
 import com.example.models.UiState
+import com.example.services.OfflineSyncStatus
 import com.example.ui.components.CalmSoundsSheet
 import com.example.ui.components.CelestialBodyMode
+import com.example.ui.components.ExamCountdownAndRingsCard
+import com.example.ui.components.ExamCountdownEditorSheet
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassModalBottomSheet
 import com.example.ui.components.GlassPill
@@ -80,6 +83,7 @@ import com.example.ui.components.GlassTextField
 import com.example.ui.components.HorizonTimerDial
 import com.example.ui.components.QuickCalmAudioBar
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.SyncStatusIndicatorPill
 import com.example.ui.components.ZenBreathingOverlay
 import com.example.ui.theme.LocalGlassPalette
 import com.example.viewmodel.PomodoroTimerState
@@ -108,11 +112,14 @@ fun FocusTimerScreen(
     val analytics by viewModel.analyticsSummary.collectAsStateWithLifecycle()
     val countdown by viewModel.examCountdown.collectAsStateWithLifecycle()
     val syllabus by viewModel.syllabusTopics.collectAsStateWithLifecycle()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+    val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
 
     var showCustomDurationDialog by remember { mutableStateOf(false) }
     var showCustomSubjectDialog by remember { mutableStateOf(false) }
     var showZenBreathing by remember { mutableStateOf(false) }
     var showCalmSoundsSheet by remember { mutableStateOf(false) }
+    var showExamEditorDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(view, keepScreenAwake, timerState.isRunning) {
         view.keepScreenOn = keepScreenAwake && timerState.isRunning
@@ -197,6 +204,21 @@ fun FocusTimerScreen(
                     }
                 },
             )
+        }
+
+        if (syncStatus != OfflineSyncStatus.SYNCED && syncStatus != OfflineSyncStatus.LOCAL_ONLY) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Start,
+                ) {
+                    SyncStatusIndicatorPill(
+                        status = syncStatus,
+                        pendingCount = pendingSyncCount,
+                        onClick = { viewModel.flushPendingSyncNow() },
+                    )
+                }
+            }
         }
 
         // Session completed notification banner
@@ -427,58 +449,18 @@ fun FocusTimerScreen(
             )
         }
 
-        // Compact Daily Goal, Exam Countdown & Syllabus Preview Card
+        // Exam Countdown & Subject Progress Rings Dashboard Card
         item {
-            val diffMillis = (countdown.targetEpochMillis - System.currentTimeMillis()).coerceAtLeast(0L)
-            val daysLeft = diffMillis / (1000L * 60L * 60L * 24L)
-            val hoursLeft = (diffMillis / (1000L * 60L * 60L)) % 24L
             val completedTopics = syllabus.count { it.completed }
-            val todayHrs = analytics.todayMinutes / 60L
-            val todayMins = analytics.todayMinutes % 60L
-
-            GlassCard(
-                onClick = onOpenAnalytics,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("focus_insights_preview_card"),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Today: ${todayHrs}h ${todayMins}m / ${analytics.dailyGoalHours}h Goal",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.textPrimary,
-                            )
-                            Text(
-                                text = "Syllabus: $completedTopics/${syllabus.size} chapters • Tap for Insights →",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textSecondary,
-                            )
-                        }
-                        GlassPill(
-                            text = "${daysLeft}d ${hoursLeft}h",
-                            selected = true,
-                            leadingIcon = Icons.Rounded.Event,
-                            accentOverride = palette.accentSecondary,
-                            onClick = onOpenAnalytics,
-                        )
-                    }
-                    LinearProgressIndicator(
-                        progress = { analytics.dailyGoalProgress },
-                        color = palette.accentPrimary,
-                        trackColor = palette.glassSurfaceStrong,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(50)),
-                    )
-                }
-            }
+            ExamCountdownAndRingsCard(
+                countdown = countdown,
+                analytics = analytics,
+                activeSubject = timerState.activeSubject,
+                completedTopics = completedTopics,
+                totalTopics = syllabus.size,
+                onEditCountdown = { showExamEditorDialog = true },
+                onOpenAnalytics = onOpenAnalytics,
+            )
         }
 
         // Quick Subject Tags
@@ -601,6 +583,17 @@ fun FocusTimerScreen(
             viewModel = soundscapeViewModel,
             onDismiss = { showCalmSoundsSheet = false },
             onOpenFullScreen = onOpenSoundscape,
+        )
+    }
+
+    if (showExamEditorDialog) {
+        ExamCountdownEditorSheet(
+            initialCountdown = countdown,
+            onDismiss = { showExamEditorDialog = false },
+            onSave = { title, targetMillis ->
+                viewModel.saveExamCountdown(title, targetMillis)
+                showExamEditorDialog = false
+            },
         )
     }
 }
