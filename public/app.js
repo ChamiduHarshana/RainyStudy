@@ -9,8 +9,19 @@
  */
 
 // ============================================================================
-// 1. Constants & Safe Defaults
+// 1. Firebase Config Placeholder & Safe Defaults
 // ============================================================================
+// Optional: Paste your Firebase Web App config here if hosting outside Firebase
+// Hosting (or leave blank when deployed on Firebase Hosting / using the modal).
+const FIREBASE_CONFIG = {
+  apiKey: '',
+  authDomain: '',
+  projectId: 'my-project-1693741678304',
+  storageBucket: '',
+  messagingSenderId: '',
+  appId: '',
+};
+
 const AUTHORIZED_ADMIN_EMAIL = 'chamiduharshana613@gmail.com';
 const DEFAULT_APP_ID = 'rainyfocus-v2';
 const DEFAULT_FIRESTORE_DB_ID = 'ai-studio-android-rainyfoc-84b59ee1-4936-40d1-9aa9-9a9add711048';
@@ -21,7 +32,6 @@ const DEFAULT_APK_URL =
   'https://github.com/ChamiduHarshana/RainyFocus/releases/download/v1.0.0/app-release.apk';
 const DONATE_URL =
   'https://wa.me/94741773522?text=Hi%20Chamidu%2C%20I%20would%20like%20to%20support%20RainyFocus%20and%20xCHAMi%20STUDIO.';
-const SONG_URL = './song.mp3';
 
 const CYCLE_THEMES = [
   { id: 'sakura-twilight', label: 'Sakura Twilight' },
@@ -66,12 +76,79 @@ const DEFAULT_CATALOG = {
 // ============================================================================
 // 2. DOM, URL & Sanitization Helpers
 // ============================================================================
-const $ = (selector, scope = document) => scope.querySelector(selector);
-const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
+const $ = (selector, scope = document) => {
+  try {
+    return scope ? scope.querySelector(selector) : null;
+  } catch {
+    return null;
+  }
+};
+
+const $$ = (selector, scope = document) => {
+  try {
+    return scope ? Array.from(scope.querySelectorAll(selector)) : [];
+  } catch {
+    return [];
+  }
+};
+
+function safeRun(label, fn) {
+  try {
+    return fn();
+  } catch {
+    return undefined;
+  }
+}
+
+function safeClone(value) {
+  try {
+    if (typeof structuredClone === 'function') return structuredClone(value);
+  } catch {
+    // Fallback below
+  }
+  return JSON.parse(JSON.stringify(value));
+}
+
+function prefersReducedMotion() {
+  try {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch {
+    return false;
+  }
+}
+
+function safeStorageGet(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key, val) {
+  try {
+    window.localStorage.setItem(key, val);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safeStorageRemove(key) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage restriction
+  }
+}
 
 function cssEscape(value) {
-  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
-    return CSS.escape(String(value));
+  try {
+    if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+      return CSS.escape(String(value));
+    }
+  } catch {
+    // Fallback below
   }
   return String(value).replace(/([^\w-])/g, '\\$1');
 }
@@ -183,7 +260,8 @@ function initPreloader() {
     dismiss();
   });
 
-  window.setTimeout(dismiss, 1650);
+  // Hard 2.8s failsafe timer so site always opens cleanly
+  window.setTimeout(dismiss, 2800);
 }
 
 // ============================================================================
@@ -231,7 +309,7 @@ function initSakuraPetals() {
   window.addEventListener('resize', resize, { passive: true });
 
   const petalColors = ['#ff85b3', '#ffb3d1', '#ffd6e7', '#ff4d9d'];
-  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prefersReduced = prefersReducedMotion();
   const count = prefersReduced ? 12 : 34;
 
   const petals = Array.from({ length: count }, () => ({
@@ -294,8 +372,7 @@ function initSakuraPetals() {
 }
 
 // ============================================================================
-// 6. Calm Background Audio (./song.mp3 + Web Audio Gentle Melody Fallback)
-//    Zero song title shown anywhere in UI.
+// 6. Calm Web Audio Synthesized Melody Loop (Zero Song Title Shown in UI)
 // ============================================================================
 function initBackgroundAudio() {
   const widget = $('#right-audio-widget');
@@ -305,137 +382,97 @@ function initBackgroundAudio() {
   const iconOff = $('#icon-sound-off');
   const iconOn = $('#icon-sound-on');
 
-  const song = new Audio(SONG_URL);
-  song.loop = true;
-  song.preload = 'auto';
+  if (!widget || !btn || !slider) return;
 
-  let volume = slider ? Math.max(0, Math.min(1, Number(slider.value) / 100)) : 0.3;
+  let volume = Math.max(0, Math.min(1, Number(slider.value) / 100));
   let lastAudibleVolume = volume > 0 ? volume : 0.3;
   let userStopped = false;
-  let useSynthFallback = false;
   let isPlaying = false;
 
   let audioCtx = null;
   let masterGain = null;
-  let mediaSourceAttached = false;
   let synthTimer = null;
   let synthStep = 0;
 
-  // Gentle 6/8 lyrical blossom-night instrumental phrase (no titles shown)
+  // Expressive calm 6/8 lyrical blossom melody loop (no titles shown anywhere)
   const melodyHz = [
     392.0, 440.0, 493.88, 587.33, 523.25, 493.88,
     440.0, 392.0, 329.63, 392.0, 440.0, 392.0,
     493.88, 523.25, 587.33, 659.25, 587.33, 523.25,
     493.88, 440.0, 392.0, 329.63, 293.66, 392.0,
+    329.63, 392.0, 493.88, 440.0, 392.0, 329.63,
+    293.66, 329.63, 392.0, 440.0, 392.0, null,
   ];
   const bassHz = [
     196.0, null, null, 246.94, null, null,
     220.0, null, null, 196.0, null, null,
     164.81, null, null, 261.63, null, null,
     246.94, null, null, 196.0, null, null,
+    164.81, null, null, 220.0, null, null,
+    146.83, null, null, 196.0, null, null,
   ];
 
   const ensureAudioContext = () => {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!audioCtx) {
-      try {
-        if (navigator.audioSession) navigator.audioSession.type = 'playback';
-      } catch {
-        // Ignore unsupported audioSession
-      }
-      audioCtx = new AudioCtx();
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = volume;
-      masterGain.connect(audioCtx.destination);
-    }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
-    return audioCtx;
-  };
-
-  const isIosLike = () =>
-    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
-
-  const attachMediaGainIfNeeded = () => {
-    if (useSynthFallback || mediaSourceAttached || !isIosLike() || location.protocol === 'file:') {
-      return;
-    }
-    const ctx = ensureAudioContext();
-    if (!ctx || !masterGain) return;
     try {
-      const source = ctx.createMediaElementSource(song);
-      source.connect(masterGain);
-      mediaSourceAttached = true;
-      song.volume = 1;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!audioCtx) {
+        try {
+          if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        } catch {
+          // Ignore unsupported audioSession
+        }
+        audioCtx = new AudioCtx();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
     } catch {
-      mediaSourceAttached = false;
+      return null;
     }
   };
 
   const applyVolume = () => {
-    const effective = isPlaying ? volume : 0;
-    if (masterGain && audioCtx) {
-      masterGain.gain.setTargetAtTime(effective, audioCtx.currentTime, 0.04);
-    }
-    if (!mediaSourceAttached) {
-      song.volume = volume;
-    }
-  };
-
-  const scheduleSynthVoice = (freq, durationSec, type, gainLevel) => {
-    if (!audioCtx || !masterGain || !freq) return;
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const env = audioCtx.createGain();
-    const filter = audioCtx.createBiquadFilter();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1600, now);
-
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(gainLevel, now + 0.04);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    osc.connect(filter);
-    filter.connect(env);
-    env.connect(masterGain);
-
-    osc.start(now);
-    osc.stop(now + durationSec + 0.05);
-  };
-
-  const startSynthLoop = () => {
-    const ctx = ensureAudioContext();
-    if (!ctx) return;
-    if (synthTimer) window.clearInterval(synthTimer);
-    isPlaying = true;
-    applyVolume();
-    syncUI();
-
-    const tick = () => {
-      if (!isPlaying || volume <= 0) return;
-      const idx = synthStep % melodyHz.length;
-      scheduleSynthVoice(melodyHz[idx], 0.85, 'sine', 0.22);
-      if (bassHz[idx]) {
-        scheduleSynthVoice(bassHz[idx], 1.65, 'triangle', 0.14);
+    try {
+      const effective = isPlaying ? volume : 0;
+      if (masterGain && audioCtx) {
+        masterGain.gain.setTargetAtTime(effective, audioCtx.currentTime, 0.05);
       }
-      synthStep += 1;
-    };
-
-    tick();
-    synthTimer = window.setInterval(tick, 480);
+    } catch {
+      // Ignore Web Audio ramp error
+    }
   };
 
-  const stopSynthLoop = () => {
-    if (synthTimer) {
-      window.clearInterval(synthTimer);
-      synthTimer = null;
+  const scheduleVoice = (freq, durationSec, type, gainLevel, cutoffHz = 1550) => {
+    try {
+      if (!audioCtx || !masterGain || !freq || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const env = audioCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(cutoffHz, now);
+
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.exponentialRampToValueAtTime(gainLevel, now + 0.045);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+      osc.connect(filter);
+      filter.connect(env);
+      env.connect(masterGain);
+
+      osc.start(now);
+      osc.stop(now + durationSec + 0.06);
+    } catch {
+      // Ignore oscillator scheduling edge error
     }
   };
 
@@ -444,83 +481,75 @@ function initBackgroundAudio() {
     const sliderPct = Math.round(volume * 100);
     const shownPct = active ? sliderPct : 0;
 
-    widget?.classList.toggle('is-playing', active);
-    btn?.setAttribute('aria-pressed', String(active));
-    btn?.setAttribute('aria-label', active ? 'Mute calm background audio' : 'Play calm background audio');
+    widget.classList.toggle('is-playing', active);
+    btn.setAttribute('aria-pressed', String(active));
+    btn.setAttribute('aria-label', active ? 'Mute calm background audio' : 'Play calm background audio');
     iconOff?.toggleAttribute('hidden', active);
     iconOn?.toggleAttribute('hidden', !active);
 
-    if (slider) {
-      slider.value = String(sliderPct);
-      slider.style.setProperty('--vol-fill', `${sliderPct}%`);
-    }
+    slider.value = String(sliderPct);
+    slider.style.setProperty('--vol-fill', `${sliderPct}%`);
     if (pct) {
       pct.textContent = `${shownPct}%`;
     }
   };
 
-  const stopPlayback = () => {
+  const stopSynthLoop = () => {
+    if (synthTimer) {
+      window.clearInterval(synthTimer);
+      synthTimer = null;
+    }
     isPlaying = false;
-    song.pause();
-    stopSynthLoop();
     applyVolume();
     syncUI();
   };
 
-  const startPlayback = async () => {
+  const startSynthLoop = async () => {
     if (volume <= 0) {
       volume = lastAudibleVolume;
     }
-
-    if (useSynthFallback) {
-      startSynthLoop();
-      return true;
-    }
-
-    attachMediaGainIfNeeded();
-    applyVolume();
-
-    try {
-      await song.play();
-      isPlaying = true;
-      syncUI();
-      return true;
-    } catch (err) {
-      // Only switch permanently to synth fallback on source/codec error, not initial autoplay block
-      if (song.error) {
-        useSynthFallback = true;
-        startSynthLoop();
-        return true;
-      }
-      if (err && err.name !== 'NotAllowedError') {
-        useSynthFallback = true;
-        startSynthLoop();
-        return true;
-      }
+    const ctx = ensureAudioContext();
+    if (!ctx) {
       isPlaying = false;
       syncUI();
       return false;
     }
-  };
-
-  song.addEventListener('error', () => {
-    useSynthFallback = true;
-    if (!userStopped && isPlaying) {
-      startSynthLoop();
+    try {
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+    } catch {
+      // Autoplay still blocked until user gesture
     }
-  });
 
-  song.addEventListener('play', () => {
-    isPlaying = true;
-    syncUI();
-  });
-
-  song.addEventListener('pause', () => {
-    if (!useSynthFallback) {
+    if (ctx.state !== 'running') {
       isPlaying = false;
       syncUI();
+      return false;
     }
-  });
+
+    if (synthTimer) window.clearInterval(synthTimer);
+    isPlaying = true;
+    applyVolume();
+    syncUI();
+
+    const tick = () => {
+      if (!isPlaying || volume <= 0) return;
+      const idx = synthStep % melodyHz.length;
+      if (melodyHz[idx]) {
+        scheduleVoice(melodyHz[idx], 0.92, 'sine', 0.2, 1650);
+        scheduleVoice(melodyHz[idx] * 2, 0.55, 'sine', 0.035, 1900);
+      }
+      if (bassHz[idx]) {
+        scheduleVoice(bassHz[idx], 1.75, 'triangle', 0.13, 900);
+      }
+      synthStep += 1;
+    };
+
+    tick();
+    synthTimer = window.setInterval(tick, 470);
+    return true;
+  };
 
   const unlockEvents = ['click', 'touchend', 'keydown'];
   const cleanupUnlock = () => {
@@ -535,47 +564,45 @@ function initBackgroundAudio() {
       cleanupUnlock();
       return;
     }
-    const ok = await startPlayback();
-    if (ok) {
+    const started = await startSynthLoop();
+    if (started) {
       cleanupUnlock();
     }
   }
 
   unlockEvents.forEach((evt) => document.addEventListener(evt, handleUnlock, { passive: true }));
 
-  btn?.addEventListener('click', () => {
+  btn.addEventListener('click', () => {
     if (isPlaying && volume > 0) {
       userStopped = true;
-      stopPlayback();
+      stopSynthLoop();
     } else {
       userStopped = false;
-      if (useSynthFallback) ensureAudioContext();
-      startPlayback();
+      startSynthLoop();
     }
   });
 
-  slider?.addEventListener('input', () => {
+  slider.addEventListener('input', () => {
     const next = Math.max(0, Math.min(1, Number(slider.value) / 100));
     volume = next;
     if (next > 0) {
       lastAudibleVolume = next;
       userStopped = false;
       if (!isPlaying) {
-        startPlayback();
+        startSynthLoop();
         return;
       }
     } else {
       userStopped = true;
-      stopPlayback();
+      stopSynthLoop();
       return;
     }
     applyVolume();
     syncUI();
   });
 
-  // Sync slider fill immediately even before playback starts
   syncUI();
-  startPlayback();
+  startSynthLoop();
 }
 
 // ============================================================================
@@ -824,8 +851,7 @@ class ScrollAwareLiveCursorsEngine {
 
     window.addEventListener('resize', () => this.followUserScroll(), { passive: true });
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (prefersReducedMotion()) return;
 
     window.setInterval(() => {
       this.advanceVisibleTargets(true);
@@ -902,7 +928,7 @@ class ScrollAwareLiveCursorsEngine {
 // 9. Public Catalog Hydration (Safe Defaults + Live Firestore Sync)
 // ============================================================================
 const appCatalog = new Map(
-  Object.entries(DEFAULT_CATALOG).map(([key, val]) => [key, structuredClone(val)])
+  Object.entries(DEFAULT_CATALOG).map(([key, val]) => [key, safeClone(val)])
 );
 
 function renderPublicCatalog() {
@@ -974,14 +1000,21 @@ function renderPublicCatalog() {
 // 10. Firebase Auth + Hidden Studio Admin Panel (chamiduharshana613@gmail.com)
 // ============================================================================
 async function resolveFirebaseInit() {
+  if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId) {
+    return {
+      config: FIREBASE_CONFIG,
+      databaseId: safeStorageGet(STORAGE_FB_DB_KEY) || DEFAULT_FIRESTORE_DB_ID,
+    };
+  }
+
   try {
-    const overrideRaw = window.localStorage.getItem(STORAGE_FB_CONFIG_KEY);
+    const overrideRaw = safeStorageGet(STORAGE_FB_CONFIG_KEY);
     if (overrideRaw) {
       const parsed = JSON.parse(overrideRaw);
       if (parsed && parsed.apiKey && parsed.projectId) {
         return {
           config: parsed,
-          databaseId: window.localStorage.getItem(STORAGE_FB_DB_KEY) || DEFAULT_FIRESTORE_DB_ID,
+          databaseId: safeStorageGet(STORAGE_FB_DB_KEY) || DEFAULT_FIRESTORE_DB_ID,
         };
       }
     }
@@ -996,12 +1029,12 @@ async function resolveFirebaseInit() {
       if (config && config.apiKey && config.projectId) {
         return {
           config,
-          databaseId: window.localStorage.getItem(STORAGE_FB_DB_KEY) || DEFAULT_FIRESTORE_DB_ID,
+          databaseId: safeStorageGet(STORAGE_FB_DB_KEY) || DEFAULT_FIRESTORE_DB_ID,
         };
       }
     }
   } catch {
-    // Offline or non-Firebase-Hosting host (e.g. GitHub Pages before manual override)
+    // Offline or non-Firebase-Hosting host
   }
 
   return null;
@@ -1157,10 +1190,10 @@ function initAuthAndControlLayer() {
     }
 
     if (openLoginBtn) {
-      openLoginBtn.textContent = signedIn ? 'Account' : 'Sign In';
+      openLoginBtn.textContent = signedIn ? 'Account' : 'Login';
     }
     if (footerLoginBtn) {
-      footerLoginBtn.textContent = signedIn ? 'Account' : 'Sign In';
+      footerLoginBtn.textContent = signedIn ? 'Account' : 'Login';
     }
 
     setHiddenState(siteLogoutBtn, !signedIn);
@@ -1176,14 +1209,10 @@ function initAuthAndControlLayer() {
   };
 
   // Hydrate optional saved Firebase overrides and start strictly locked
-  try {
-    const savedDbId = window.localStorage.getItem(STORAGE_FB_DB_KEY);
-    if (fbDbInput && savedDbId) fbDbInput.value = savedDbId;
-    const savedJson = window.localStorage.getItem(STORAGE_FB_CONFIG_KEY);
-    if (fbJsonInput && savedJson) fbJsonInput.value = savedJson;
-  } catch {
-    // Ignore storage access restrictions
-  }
+  const savedDbId = safeStorageGet(STORAGE_FB_DB_KEY);
+  if (fbDbInput && savedDbId) fbDbInput.value = savedDbId;
+  const savedJson = safeStorageGet(STORAGE_FB_CONFIG_KEY);
+  if (fbJsonInput && savedJson) fbJsonInput.value = savedJson;
   lockAdminUi();
   syncAccountUi(null);
 
@@ -1261,9 +1290,9 @@ function initAuthAndControlLayer() {
         if (!parsed.apiKey || !parsed.projectId) {
           throw new Error('Missing apiKey or projectId');
         }
-        window.localStorage.setItem(STORAGE_FB_CONFIG_KEY, JSON.stringify(parsed));
+        safeStorageSet(STORAGE_FB_CONFIG_KEY, JSON.stringify(parsed));
       }
-      window.localStorage.setItem(STORAGE_FB_DB_KEY, dbId);
+      safeStorageSet(STORAGE_FB_DB_KEY, dbId);
       showToast('Firebase settings saved. Connecting...');
       await connectFirebase();
     } catch {
@@ -1272,8 +1301,8 @@ function initAuthAndControlLayer() {
   });
 
   fbClearBtn?.addEventListener('click', async () => {
-    window.localStorage.removeItem(STORAGE_FB_CONFIG_KEY);
-    window.localStorage.removeItem(STORAGE_FB_DB_KEY);
+    safeStorageRemove(STORAGE_FB_CONFIG_KEY);
+    safeStorageRemove(STORAGE_FB_DB_KEY);
     if (fbJsonInput) fbJsonInput.value = '';
     if (fbDbInput) fbDbInput.value = DEFAULT_FIRESTORE_DB_ID;
     showToast('Local Firebase override cleared.');
@@ -1297,7 +1326,7 @@ function initAuthAndControlLayer() {
     }
     if (!appCatalog.has(newId)) {
       appCatalog.set(newId, {
-        ...structuredClone(DEFAULT_CATALOG[DEFAULT_APP_ID]),
+        ...safeClone(DEFAULT_CATALOG[DEFAULT_APP_ID]),
         appId: newId,
         appName: newId,
         downloadUrl: '',
@@ -1484,21 +1513,26 @@ function initAuthAndControlLayer() {
 // 11. Bootstrap Application
 // ============================================================================
 function bootstrap() {
-  initPreloader();
-  syncDonateLinks();
-  renderPublicCatalog();
-  initPagePhotoFallback();
-  initSakuraPetals();
-  initBackgroundAudio();
+  safeRun('preloader', initPreloader);
+  safeRun('donate', syncDonateLinks);
+  safeRun('catalog', renderPublicCatalog);
+  safeRun('photo', initPagePhotoFallback);
+  safeRun('sakura', initSakuraPetals);
+  safeRun('audio', initBackgroundAudio);
 
-  const liveCursors = new ScrollAwareLiveCursorsEngine();
-  liveCursors.init();
-
-  initContinuousThemeCycle((theme) => {
-    liveCursors.updateLiveLineFromTheme(theme);
+  const liveCursors = safeRun('cursors', () => {
+    const engine = new ScrollAwareLiveCursorsEngine();
+    engine.init();
+    return engine;
   });
 
-  initAuthAndControlLayer();
+  safeRun('themeCycle', () => {
+    initContinuousThemeCycle((theme) => {
+      liveCursors?.updateLiveLineFromTheme(theme);
+    });
+  });
+
+  safeRun('authAndControl', initAuthAndControlLayer);
 }
 
 if (document.readyState === 'loading') {
