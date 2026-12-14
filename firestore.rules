@@ -399,6 +399,10 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    match /admin_config/{docId} {
+      allow read, write: if isAdmin() && isValidId(docId);
+    }
+
     match /apps/{appId} {
       // Public non-PII release & remote-config catalog for studio apps and launch website.
       allow get: if isValidId(appId);

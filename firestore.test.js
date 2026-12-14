@@ -384,5 +384,12 @@ test("Central Multi-App Registry (/apps/{appId}): public read, non-admin denied,
 
   // Non-admin cannot delete
   await assertFails(aliceDb.collection("apps").doc("rainyfocus-v2").delete());
+
+  // Private admin_config node: only verified admin chamiduharshana613@gmail.com can read or write
+  await assertFails(unauthDb.collection("admin_config").doc("studio_meta").get());
+  await assertFails(aliceDb.collection("admin_config").doc("studio_meta").set({ note: "blocked" }));
+  await assertSucceeds(adminDb.collection("admin_config").doc("studio_meta").set({ note: "authorized", updatedAt: past }));
+  await assertSucceeds(adminDb.collection("admin_config").doc("studio_meta").get());
+  await assertFails(aliceDb.collection("admin_config").doc("studio_meta").get());
 });
 

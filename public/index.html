@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>RainyFocus — Sakura Calm Student Focus &amp; AI Study Suite</title>
     <meta
       name="description"
-      content="Official launch site for RainyFocus v1.0.0 by Chamidu Harshana (xCHAMi STUDIO) — calm student focus app for Android featuring Horizon Sun/Moon Pomodoro, 10 mixable nature atmospheres, Live Study Rooms, Multimodal Gemini AI Tutor in Sinhala, English, and Singlish, flashcards, and Past/Model Paper organization."
+      content="Official launch site for RainyFocus by Chamidu Harshana (xCHAMi STUDIO) — calm student focus app for Android featuring Horizon Sun/Moon Pomodoro, 10 mixable nature atmospheres, Live Study Rooms, Multimodal Gemini AI Tutor in Sinhala, English, and Singlish, flashcards, and Past/Model Paper organization."
     />
     <meta name="author" content="Chamidu Harshana · xCHAMi STUDIO" />
     <meta property="og:title" content="RainyFocus — Calm Student Focus &amp; AI Study Suite" />
@@ -26,6 +26,51 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body data-cycle-theme="sakura-twilight">
+    <!-- Ultra-Polished Sakura + Neon iOS Frosted Glass Preloader -->
+    <div id="preloader" class="preloader" role="status" aria-live="polite" aria-label="Loading RainyFocus">
+      <div class="preloader-backdrop" aria-hidden="true"></div>
+      <div class="glass-panel preloader-card">
+        <div class="preloader-crest" aria-hidden="true">
+          <div class="preloader-sun"></div>
+          <div class="preloader-ring"></div>
+          <svg viewBox="0 0 64 64" class="preloader-drop" fill="none">
+            <path
+              d="M32 10C26 20 18 28 18 38C18 46.284 24.268 53 32 53C39.732 53 46 46.284 46 38C46 28 38 20 32 10Z"
+              fill="url(#preloaderDropGrad)"
+              stroke="rgba(255,255,255,0.65)"
+              stroke-width="1.5"
+            />
+            <path
+              d="M24 39C27 36.5 31 36.5 34 39C37 41.5 40 41.5 43 39"
+              stroke="#FFFFFF"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              opacity="0.88"
+            />
+            <defs>
+              <linearGradient id="preloaderDropGrad" x1="18" y1="10" x2="46" y2="53" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FF85B3" />
+                <stop offset="55%" stop-color="#A78BFA" />
+                <stop offset="100%" stop-color="#00F7FF" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <p class="preloader-kicker mono">xCHAMi STUDIO</p>
+        <h2 class="preloader-title">RainyFocus</h2>
+        <div class="preloader-progress-track" aria-hidden="true">
+          <div id="preloader-bar" class="preloader-progress-fill"></div>
+        </div>
+        <div class="preloader-status-row">
+          <span id="preloader-status">Awakening sakura horizon...</span>
+          <span id="preloader-percent" class="mono tabular-nums">0%</span>
+        </div>
+        <button id="preloader-skip" type="button" class="btn btn-glass btn-sm preloader-skip-btn">
+          Enter Sanctuary
+        </button>
+      </div>
+    </div>
+
     <!-- Ambient Neon + Sakura Glow Layer, Side Sunset, Flowing River & Falling Petals -->
     <div class="ambient-stage" aria-hidden="true">
       <div class="ambient-orb orb-primary"></div>
@@ -41,11 +86,7 @@
 
       <!-- Flowing River Across Background Horizon -->
       <div class="river-backdrop">
-        <svg
-          class="river-silhouette-svg"
-          viewBox="0 0 1440 120"
-          preserveAspectRatio="none"
-        >
+        <svg class="river-silhouette-svg" viewBox="0 0 1440 120" preserveAspectRatio="none">
           <path
             d="M0 98 Q 180 68 380 88 T 760 80 T 1120 72 Q 1300 62 1440 90 L1440 120 L0 120 Z"
             fill="rgba(12, 8, 24, 0.78)"
@@ -60,32 +101,14 @@
 
         <div class="river-water-surface">
           <div class="sunset-water-reflection"></div>
-          <svg
-            class="river-wave river-wave-back"
-            viewBox="0 0 1440 120"
-            preserveAspectRatio="none"
-          >
-            <path
-              d="M0 44 Q 120 28 240 44 T 480 44 T 720 44 T 960 44 T 1200 44 T 1440 44 L1440 120 L0 120 Z"
-            />
+          <svg class="river-wave river-wave-back" viewBox="0 0 1440 120" preserveAspectRatio="none">
+            <path d="M0 44 Q 120 28 240 44 T 480 44 T 720 44 T 960 44 T 1200 44 T 1440 44 L1440 120 L0 120 Z" />
           </svg>
-          <svg
-            class="river-wave river-wave-mid"
-            viewBox="0 0 1440 120"
-            preserveAspectRatio="none"
-          >
-            <path
-              d="M0 58 Q 180 42 360 58 T 720 58 T 1080 58 T 1440 58 L1440 120 L0 120 Z"
-            />
+          <svg class="river-wave river-wave-mid" viewBox="0 0 1440 120" preserveAspectRatio="none">
+            <path d="M0 58 Q 180 42 360 58 T 720 58 T 1080 58 T 1440 58 L1440 120 L0 120 Z" />
           </svg>
-          <svg
-            class="river-wave river-wave-front"
-            viewBox="0 0 1440 120"
-            preserveAspectRatio="none"
-          >
-            <path
-              d="M0 74 Q 144 60 288 74 T 576 74 T 864 74 T 1152 74 T 1440 74 L1440 120 L0 120 Z"
-            />
+          <svg class="river-wave river-wave-front" viewBox="0 0 1440 120" preserveAspectRatio="none">
+            <path d="M0 74 Q 144 60 288 74 T 576 74 T 864 74 T 1152 74 T 1440 74 L1440 120 L0 120 Z" />
           </svg>
           <div class="river-ripples">
             <span class="river-ripple r1"></span>
@@ -102,7 +125,7 @@
     <!-- Automated Live Multiplayer Cursors Overlay -->
     <div id="live-cursors-layer" class="live-cursors-layer" aria-hidden="true"></div>
 
-    <!-- Artistic Right-Side Glass Audio Control (Mute/Unmute + Smooth Volume Slider) -->
+    <!-- Artistic Right-Side Glass Audio Control (Mute/Unmute + Smooth Volume Slider, No Song Title Shown) -->
     <div
       id="right-audio-widget"
       class="glass-panel right-audio-widget"
@@ -113,7 +136,7 @@
         type="button"
         id="audio-mute-btn"
         class="audio-mute-btn"
-        aria-label="Unmute background sound"
+        aria-label="Play calm background audio"
         aria-pressed="false"
         title="Mute / Unmute"
       >
@@ -155,7 +178,7 @@
       </div>
     </div>
 
-    <!-- Top Navigation Bar (Strict 3-zone contract) -->
+    <!-- Top Navigation Bar -->
     <header class="site-header" id="top">
       <div class="container header-inner">
         <a href="#top" class="brand-wordmark">RainyFocus</a>
@@ -170,23 +193,47 @@
         </nav>
 
         <div class="header-action">
+          <!-- Authorized Admin Trigger: strictly hidden unless signed in with chamiduharshana613@gmail.com -->
+          <button
+            id="open-admin-drawer-btn"
+            type="button"
+            class="btn btn-glass btn-sm hidden"
+            hidden
+            aria-hidden="true"
+          >
+            Studio Panel
+          </button>
+          <button id="open-login-btn" type="button" class="btn btn-glass btn-sm">
+            Sign In
+          </button>
           <a
             id="header-apk-cta"
-            href="https://github.com/rainyfocus/rainyfocus/releases/download/v1.0.0/RainyFocus-v1.0.0.apk"
+            href="https://github.com/ChamiduHarshana/RainyFocus/releases/download/v1.0.0/app-release.apk"
             class="btn btn-primary btn-sm"
             data-apk-link
-            >Download APK</a
+            target="_blank"
+            rel="noopener noreferrer"
           >
+            Download APK
+          </a>
         </div>
       </div>
     </header>
 
     <main>
+      <!-- Live Announcement / Maintenance Banner (Driven by Firestore apps/rainyfocus-v2) -->
+      <div id="live-banner-wrap" class="container banner-wrap hidden" hidden aria-live="polite">
+        <div id="live-banner" class="glass-panel live-banner">
+          <span id="live-banner-badge" class="banner-badge mono">NOTICE</span>
+          <p id="live-banner-text" class="banner-text"></p>
+        </div>
+      </div>
+
       <!-- 1. Hero Launch Block -->
       <section class="hero-section">
         <div class="container hero-grid">
           <div class="hero-copy">
-            <p class="kicker-line" data-live-id="hero.version">
+            <p id="hero-version-kicker" class="kicker-line" data-live-id="hero.version">
               v1.0.0 · Android Release · Presented by xCHAMi STUDIO
             </p>
 
@@ -194,16 +241,18 @@
               Serene sakura focus built for everyday student life.
             </h1>
 
-            <p class="hero-subtitle">
+            <p id="hero-subtitle-copy" class="hero-subtitle">
               Crafted by <strong>Chamidu Harshana</strong>—an A/L Science student in Combined Maths, Physics, and ICT—RainyFocus pairs a Horizon Sun/Moon Pomodoro timer and 10 mixable nature atmospheres with live study rooms, spaced flashcards, past-paper storage, and a Multimodal Gemini AI tutor supporting Sinhala, English, and Singlish.
             </p>
 
             <div class="hero-cta-row">
               <a
                 id="hero-apk-cta"
-                href="https://github.com/rainyfocus/rainyfocus/releases/download/v1.0.0/RainyFocus-v1.0.0.apk"
+                href="https://github.com/ChamiduHarshana/RainyFocus/releases/download/v1.0.0/app-release.apk"
                 class="btn btn-primary btn-lg"
                 data-apk-link
+                target="_blank"
+                rel="noopener noreferrer"
               >
                 Download Android APK
               </a>
@@ -331,7 +380,7 @@
         </div>
       </section>
 
-      <!-- 2. Horizon Sun/Moon Pomodoro Timer (Feature Card) -->
+      <!-- 2. Horizon Sun/Moon Pomodoro Timer -->
       <section class="section" id="timer">
         <div class="container">
           <div class="section-header">
@@ -384,14 +433,7 @@
                   <ellipse cx="160" cy="164" rx="26" ry="3" fill="rgba(255, 133, 179, 0.3)" />
                 </g>
 
-                <circle
-                  cx="160"
-                  cy="125"
-                  r="112"
-                  fill="none"
-                  stroke="rgba(255, 255, 255, 0.1)"
-                  stroke-width="6"
-                />
+                <circle cx="160" cy="125" r="112" fill="none" stroke="rgba(255, 255, 255, 0.1)" stroke-width="6" />
                 <circle
                   cx="160"
                   cy="125"
@@ -449,7 +491,7 @@
         </div>
       </section>
 
-      <!-- 3. 10 Atmosphere Themes & Multi-Theme Mixing (Feature Card) -->
+      <!-- 3. 10 Atmosphere Themes & Multi-Theme Mixing -->
       <section class="section" id="themes">
         <div class="container">
           <div class="section-header-split">
@@ -537,7 +579,7 @@
         </div>
       </section>
 
-      <!-- 4. Live Study Rooms (Feature Card) -->
+      <!-- 4. Live Study Rooms -->
       <section class="section" id="rooms">
         <div class="container">
           <div class="section-header">
@@ -627,7 +669,7 @@
         </div>
       </section>
 
-      <!-- 5. Multimodal Gemini AI Study Tutor (Feature Card) -->
+      <!-- 5. Multimodal Gemini AI Study Tutor -->
       <section class="section" id="ai-tutor">
         <div class="container">
           <div class="section-header">
@@ -688,7 +730,7 @@
         </div>
       </section>
 
-      <!-- 6. Flashcards, Study Schedule & Calm Audio (Feature Card) -->
+      <!-- 6. Flashcards, Study Schedule & Calm Audio -->
       <section class="section" id="study-suite">
         <div class="container">
           <div class="section-header">
@@ -737,7 +779,7 @@
         </div>
       </section>
 
-      <!-- 7. Study Material File Manager (Feature Card) -->
+      <!-- 7. Study Material File Manager -->
       <section class="section" id="files">
         <div class="container">
           <div class="section-header">
@@ -954,10 +996,12 @@
             <div class="glass-panel release-panel" id="download">
               <div class="card-top-row">
                 <h3 class="card-title">Release Notes &amp; APK</h3>
-                <span class="mono muted-text" data-live-id="release.tag" data-live-label="Release Tag"
+                <span id="release-tag-badge" class="mono muted-text" data-live-id="release.tag" data-live-label="Release Tag"
                   >v1.0.0 · Stable</span
                 >
               </div>
+
+              <p id="live-changelog-summary" class="card-desc hidden" hidden></p>
 
               <ul class="release-notes-list">
                 <li>
@@ -982,14 +1026,16 @@
                 <div class="download-btn-group">
                   <a
                     id="footer-apk-cta"
-                    href="https://github.com/rainyfocus/rainyfocus/releases/download/v1.0.0/RainyFocus-v1.0.0.apk"
+                    href="https://github.com/ChamiduHarshana/RainyFocus/releases/download/v1.0.0/app-release.apk"
                     class="btn btn-primary"
                     data-apk-link
+                    target="_blank"
+                    rel="noopener noreferrer"
                   >
-                    Download RainyFocus v1.0.0 APK
+                    Download RainyFocus APK
                   </a>
                   <a
-                    href="https://github.com/rainyfocus/rainyfocus/releases"
+                    href="https://github.com/ChamiduHarshana/RainyFocus/releases"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="btn btn-glass"
@@ -1021,10 +1067,232 @@
           <a href="#creator">Creator &amp; Donate</a>
           <a href="mailto:chamiduharshana613@gmail.com">chamiduharshana613@gmail.com</a>
           <a href="https://wa.me/94741773522" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          <button id="footer-login-btn" type="button" class="footer-link-btn">Sign In</button>
         </div>
       </div>
     </footer>
 
-    <script defer src="./app.js?v=3"></script>
+    <!-- Standard Account Sign-In Modal (Neutral for all visitors; zero Admin hints) -->
+    <div id="login-modal" class="modal-overlay hidden" hidden role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+      <div id="login-modal-backdrop" class="modal-backdrop"></div>
+      <div class="glass-panel modal-card">
+        <div class="modal-head">
+          <div>
+            <p class="section-kicker">RainyFocus Account</p>
+            <h2 id="login-modal-title" class="modal-title">Sign In</h2>
+          </div>
+          <button id="close-login-btn" type="button" class="btn btn-glass btn-sm" aria-label="Close sign-in dialog">
+            ✕
+          </button>
+        </div>
+
+        <div id="account-status-box" class="account-status-box">
+          <span class="field-label">Session Status</span>
+          <strong id="account-status-text">Not signed in</strong>
+        </div>
+
+        <form id="site-login-form" class="modal-form">
+          <div class="form-field">
+            <label for="login-email-input">Email</label>
+            <input
+              id="login-email-input"
+              type="email"
+              class="glass-input"
+              placeholder="you@example.com"
+              autocomplete="username"
+              required
+            />
+          </div>
+          <div class="form-field">
+            <label for="login-password-input">Password</label>
+            <input
+              id="login-password-input"
+              type="password"
+              class="glass-input"
+              placeholder="Enter password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <div class="modal-actions">
+            <button id="login-submit-btn" type="submit" class="btn btn-primary">
+              Sign In
+            </button>
+            <button id="site-logout-btn" type="button" class="btn btn-glass hidden" hidden>
+              Sign Out
+            </button>
+          </div>
+        </form>
+
+        <details class="config-details">
+          <summary>Firebase Connection Settings (Optional Local Override)</summary>
+          <form id="firebase-override-form" class="modal-form">
+            <div class="form-field">
+              <label for="fb-db-id-input">Firestore Database ID</label>
+              <input
+                id="fb-db-id-input"
+                type="text"
+                class="glass-input mono"
+                value="ai-studio-android-rainyfoc-84b59ee1-4936-40d1-9aa9-9a9add711048"
+              />
+            </div>
+            <div class="form-field">
+              <label for="fb-json-config-input">Firebase Web SDK JSON</label>
+              <textarea
+                id="fb-json-config-input"
+                class="glass-input mono"
+                rows="4"
+                placeholder='{"apiKey":"...","authDomain":"...","projectId":"my-project-1693741678304","appId":"..."}'
+              ></textarea>
+            </div>
+            <div class="modal-actions">
+              <button type="submit" class="btn btn-glass btn-sm">Save &amp; Connect</button>
+              <button id="fb-clear-config-btn" type="button" class="btn btn-glass btn-sm">Reset</button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </div>
+
+    <!-- Strictly Hidden Admin Panel: NEVER shown or unlocked unless signed in as chamiduharshana613@gmail.com -->
+    <div
+      id="admin-panel"
+      class="modal-overlay hidden"
+      hidden
+      aria-hidden="true"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-panel-title"
+    >
+      <div id="admin-panel-backdrop" class="modal-backdrop"></div>
+      <div class="glass-panel modal-drawer">
+        <div class="modal-head">
+          <div>
+            <p class="section-kicker">xCHAMi STUDIO · Authorized Control</p>
+            <h2 id="admin-panel-title" class="modal-title">Multi-App Control Panel</h2>
+          </div>
+          <div class="modal-head-actions">
+            <button id="admin-signout-btn" type="button" class="btn btn-glass btn-sm">Sign Out</button>
+            <button id="close-admin-btn" type="button" class="btn btn-glass btn-sm" aria-label="Close control panel">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div class="admin-toolbar">
+          <div class="form-field">
+            <label for="admin-app-selector">Select App</label>
+            <select id="admin-app-selector" class="glass-input"></select>
+          </div>
+          <div class="form-field">
+            <label for="admin-new-app-id">Add App ID (`apps/{appId}`)</label>
+            <div class="inline-row">
+              <input
+                id="admin-new-app-id"
+                type="text"
+                class="glass-input mono"
+                placeholder="e.g. xchami-notes-v1"
+                pattern="[a-zA-Z0-9_-]{2,80}"
+              />
+              <button id="admin-add-app-btn" type="button" class="btn btn-glass btn-sm">+ Add</button>
+            </div>
+          </div>
+        </div>
+
+        <form id="admin-app-form" class="modal-form">
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="ctrl-app-name">App Name</label>
+              <input id="ctrl-app-name" type="text" class="glass-input" required maxlength="80" />
+            </div>
+            <div class="form-field">
+              <label for="ctrl-platform">Platform</label>
+              <input id="ctrl-platform" type="text" class="glass-input" required maxlength="40" />
+            </div>
+            <div class="form-field">
+              <label for="ctrl-version-name">Version Name</label>
+              <input id="ctrl-version-name" type="text" class="glass-input mono" required maxlength="40" />
+            </div>
+            <div class="form-field">
+              <label for="ctrl-version-code">Version Code</label>
+              <input id="ctrl-version-code" type="number" class="glass-input mono" required min="1" max="1000000" />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="ctrl-tagline">Tagline</label>
+            <input id="ctrl-tagline" type="text" class="glass-input" maxlength="200" />
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="ctrl-download-url">APK Download URL (`https://`)</label>
+              <input id="ctrl-download-url" type="url" class="glass-input mono" maxlength="1000" />
+            </div>
+            <div class="form-field">
+              <label for="ctrl-theme-preset">Active Theme Preset</label>
+              <select id="ctrl-theme-preset" class="glass-input mono">
+                <option value="SAKURA_SUNSET">SAKURA_SUNSET</option>
+                <option value="RAINY_ZEN">RAINY_ZEN</option>
+                <option value="RIVER_TWILIGHT">RIVER_TWILIGHT</option>
+                <option value="MIDNIGHT_AURORA">MIDNIGHT_AURORA</option>
+                <option value="ZEN_TEMPLE">ZEN_TEMPLE</option>
+                <option value="HIMA_FROST">HIMA_FROST</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="switch-group">
+            <label class="switch-pill">
+              <input id="ctrl-force-update" type="checkbox" />
+              <span>Force Update</span>
+            </label>
+            <label class="switch-pill">
+              <input id="ctrl-maintenance-mode" type="checkbox" />
+              <span>Maintenance Mode</span>
+            </label>
+            <label class="switch-pill">
+              <input id="ctrl-announcement-active" type="checkbox" />
+              <span>Show Banner</span>
+            </label>
+          </div>
+
+          <div class="form-field">
+            <label for="ctrl-maintenance-msg">Maintenance Message</label>
+            <input id="ctrl-maintenance-msg" type="text" class="glass-input" maxlength="500" />
+          </div>
+
+          <div class="form-field">
+            <label for="ctrl-announcement-text">Announcement Banner Text</label>
+            <input id="ctrl-announcement-text" type="text" class="glass-input" maxlength="500" />
+          </div>
+
+          <div class="form-field">
+            <label for="ctrl-changelog">Release Notes / Changelog</label>
+            <textarea id="ctrl-changelog" class="glass-input" rows="3" maxlength="2500"></textarea>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="ctrl-feature-flags">Feature Flags (JSON)</label>
+              <textarea id="ctrl-feature-flags" class="glass-input mono" rows="4"></textarea>
+            </div>
+            <div class="form-field">
+              <label for="ctrl-remote-config">Remote Config (JSON)</label>
+              <textarea id="ctrl-remote-config" class="glass-input mono" rows="4"></textarea>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Publish Live to Firebase</button>
+            <button id="admin-delete-app-btn" type="button" class="btn btn-glass">Delete App</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <script type="module" src="./app.js?v=4"></script>
   </body>
 </html>

@@ -1,21 +1,27 @@
 /**
- * RainyFocus Official Launch Website
- * - Falling Sakura Flower Petals Canvas
- * - Continuous Automatic Neon-Sakura Theme Cycling
- * - Background Song (looping MP3)
- * - Scroll-Aware Automated Live Multiplayer Cursors & Live Line/Text Updates (Read-Only)
- * Zero-build vanilla ES module ready for GitHub Pages (./app.js)
+ * RainyFocus Official Launch & Studio Control Script
+ * - Frosted-glass Preloader with timeout safety
+ * - Falling Sakura Flower Petals Canvas & Continuous Theme Cycling
+ * - Background Audio (./song.mp3 + Web Audio gentle melody fallback, no title shown)
+ * - XSS-safe, rAF-throttled Scroll-Aware Live Cursors
+ * - Firebase Auth + Firestore Multi-App Control (apps/{appId})
+ * - Hidden Admin Panel unlocked ONLY for chamiduharshana613@gmail.com
  */
 
 // ============================================================================
-// 1. Configurable Release Constants & Theme Palettes
+// 1. Constants & Safe Defaults
 // ============================================================================
-const RELEASE_APK_URL =
-  'https://github.com/ChamiduHarshana/RainyFocus/releases/download/v1.0.0/app-release.apk';
+const AUTHORIZED_ADMIN_EMAIL = 'chamiduharshana613@gmail.com';
+const DEFAULT_APP_ID = 'rainyfocus-v2';
+const DEFAULT_FIRESTORE_DB_ID = 'ai-studio-android-rainyfoc-84b59ee1-4936-40d1-9aa9-9a9add711048';
+const STORAGE_FB_CONFIG_KEY = 'rainyfocus_firebase_web_config_v1';
+const STORAGE_FB_DB_KEY = 'rainyfocus_firebase_db_id_v1';
 
-// Replace with your preferred Ko-fi, Buy Me a Coffee, Stripe, or supporter page URL
+const DEFAULT_APK_URL =
+  'https://github.com/ChamiduHarshana/RainyFocus/releases/download/v1.0.0/app-release.apk';
 const DONATE_URL =
   'https://wa.me/94741773522?text=Hi%20Chamidu%2C%20I%20would%20like%20to%20support%20RainyFocus%20and%20xCHAMi%20STUDIO.';
+const SONG_URL = './song.mp3';
 
 const CYCLE_THEMES = [
   { id: 'sakura-twilight', label: 'Sakura Twilight' },
@@ -25,40 +31,171 @@ const CYCLE_THEMES = [
   { id: 'forest-aurora', label: 'Forest Canopy' },
 ];
 
+const DEFAULT_CATALOG = {
+  [DEFAULT_APP_ID]: {
+    appId: DEFAULT_APP_ID,
+    appName: 'RainyFocus',
+    studioName: 'xCHAMi STUDIO',
+    platform: 'Android 9.0+',
+    tagline: 'Serene sakura focus built for everyday student life.',
+    versionName: '1.0.0',
+    versionCode: 1,
+    downloadUrl: DEFAULT_APK_URL,
+    changelog:
+      'Horizon Sun/Moon Pomodoro, 10 mixable nature atmospheres, Live Study Rooms, Multimodal Gemini AI Study Tutor (Sinhala/English/Singlish), flashcards, and Past/Model Paper storage.',
+    forceUpdate: false,
+    maintenanceMode: false,
+    maintenanceMessage: '',
+    announcementActive: false,
+    announcementText: '',
+    activeThemePreset: 'SAKURA_SUNSET',
+    featureFlags: {
+      aiTutorEnabled: true,
+      liveRoomsEnabled: true,
+      themeMixingEnabled: true,
+      flashcardsEnabled: true,
+    },
+    remoteConfig: {
+      defaultFocusMinutes: 25,
+      defaultBreakMinutes: 5,
+      minSupportedVersionCode: 1,
+    },
+  },
+};
+
 // ============================================================================
-// 2. Utilities
+// 2. DOM, URL & Sanitization Helpers
 // ============================================================================
-function $(selector, scope = document) {
-  return scope.querySelector(selector);
+const $ = (selector, scope = document) => scope.querySelector(selector);
+const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
+
+function cssEscape(value) {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(String(value));
+  }
+  return String(value).replace(/([^\w-])/g, '\\$1');
 }
 
-function $$(selector, scope = document) {
-  return Array.from(scope.querySelectorAll(selector));
+function sanitizeHttpUrl(rawUrl, fallback = '') {
+  if (typeof rawUrl !== 'string') return fallback;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return fallback;
+  try {
+    const parsed = new URL(trimmed, window.location.origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
 }
 
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+function isValidDocId(value) {
+  return typeof value === 'string' && /^[a-zA-Z0-9_-]{2,80}$/.test(value.trim());
 }
 
-function syncApkDownloadLinks() {
-  $$('[data-apk-link]').forEach((anchor) => {
-    anchor.setAttribute('href', RELEASE_APK_URL);
+function isAuthorizedAdmin(user) {
+  return Boolean(
+    user &&
+      typeof user.email === 'string' &&
+      user.email.trim().toLowerCase() === AUTHORIZED_ADMIN_EMAIL
+  );
+}
+
+function showToast(message, variant = 'info') {
+  const container = $('#toast-container');
+  if (!container || !message) return;
+  const toast = document.createElement('div');
+  toast.className = `toast${variant === 'error' ? ' is-error' : ''}`;
+  toast.textContent = String(message);
+  container.appendChild(toast);
+  window.setTimeout(() => {
+    toast.remove();
+  }, 4200);
+}
+
+function triggerFlashClass(el, className) {
+  if (!el) return;
+  el.classList.remove(className);
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      el.classList.add(className);
+    });
   });
-  const display = $('#apk-url-display');
-  if (display) display.textContent = RELEASE_APK_URL;
 }
 
+// ============================================================================
+// 3. Preloader
+// ============================================================================
+function initPreloader() {
+  const preloader = $('#preloader');
+  const bar = $('#preloader-bar');
+  const status = $('#preloader-status');
+  const pct = $('#preloader-percent');
+  const skipBtn = $('#preloader-skip');
+
+  if (!preloader) return;
+
+  let dismissed = false;
+  let progress = 0;
+
+  const stages = [
+    { at: 20, text: 'Awakening sakura horizon...' },
+    { at: 55, text: 'Preparing glassmorphic studio...' },
+    { at: 85, text: 'Syncing live release registry...' },
+    { at: 100, text: 'Ready.' },
+  ];
+
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    if (bar) bar.style.width = '100%';
+    if (pct) pct.textContent = '100%';
+    if (status) status.textContent = 'Ready.';
+    preloader.classList.add('is-hidden');
+    window.setTimeout(() => {
+      preloader.hidden = true;
+    }, 560);
+  };
+
+  skipBtn?.addEventListener('click', dismiss);
+
+  const stepTimer = window.setInterval(() => {
+    if (dismissed) {
+      window.clearInterval(stepTimer);
+      return;
+    }
+    progress = Math.min(100, progress + (progress < 70 ? 18 : 10));
+    if (bar) bar.style.width = `${progress}%`;
+    if (pct) pct.textContent = `${progress}%`;
+    const activeStage = stages.find((s) => progress <= s.at) || stages[stages.length - 1];
+    if (status && activeStage) status.textContent = activeStage.text;
+
+    if (progress >= 100) {
+      window.clearInterval(stepTimer);
+      window.setTimeout(dismiss, 220);
+    }
+  }, 110);
+
+  window.addEventListener('load', () => {
+    progress = 100;
+    dismiss();
+  });
+
+  window.setTimeout(dismiss, 1650);
+}
+
+// ============================================================================
+// 4. Static Asset & Donate Sync
+// ============================================================================
 function syncDonateLinks() {
+  const safeDonate = sanitizeHttpUrl(DONATE_URL, '#donate');
   $$('[data-donate-link]').forEach((anchor) => {
-    anchor.setAttribute('href', DONATE_URL);
+    anchor.setAttribute('href', safeDonate);
   });
   const display = $('#donate-url-display');
-  if (display) display.textContent = DONATE_URL;
+  if (display) display.textContent = safeDonate;
 }
 
 function initPagePhotoFallback() {
@@ -78,7 +215,7 @@ function initPagePhotoFallback() {
 }
 
 // ============================================================================
-// 3. Falling Sakura Flower Petals Canvas
+// 5. Falling Sakura Flower Petals Canvas
 // ============================================================================
 function initSakuraPetals() {
   const canvas = $('#sakura-canvas');
@@ -91,23 +228,23 @@ function initSakuraPetals() {
     canvas.height = window.innerHeight;
   };
   resize();
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', resize, { passive: true });
 
   const petalColors = ['#ff85b3', '#ffb3d1', '#ffd6e7', '#ff4d9d'];
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const count = prefersReduced ? 12 : 36;
+  const count = prefersReduced ? 12 : 34;
 
   const petals = Array.from({ length: count }, () => ({
     x: Math.random() * window.innerWidth,
     y: Math.random() * window.innerHeight,
     size: 5 + Math.random() * 7,
-    speedY: 0.55 + Math.random() * 1.15,
-    speedX: -0.35 + Math.random() * 0.7,
-    swayAmp: 0.35 + Math.random() * 0.75,
+    speedY: 0.5 + Math.random() * 1.1,
+    speedX: -0.3 + Math.random() * 0.6,
+    swayAmp: 0.35 + Math.random() * 0.7,
     swayPhase: Math.random() * Math.PI * 2,
     rot: Math.random() * Math.PI * 2,
-    rotSpeed: (Math.random() - 0.5) * 0.025,
-    alpha: 0.32 + Math.random() * 0.48,
+    rotSpeed: (Math.random() - 0.5) * 0.024,
+    alpha: 0.3 + Math.random() * 0.45,
     color: petalColors[Math.floor(Math.random() * petalColors.length)],
   }));
 
@@ -115,7 +252,7 @@ function initSakuraPetals() {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
-    ctx.scale(1, 0.72 + Math.sin(p.swayPhase) * 0.25);
+    ctx.scale(1, 0.72 + Math.sin(p.swayPhase) * 0.24);
     ctx.globalAlpha = p.alpha;
     ctx.fillStyle = p.color;
 
@@ -149,7 +286,7 @@ function initSakuraPetals() {
     }
 
     if (!prefersReduced) {
-      requestAnimationFrame(frame);
+      window.requestAnimationFrame(frame);
     }
   }
 
@@ -157,107 +294,292 @@ function initSakuraPetals() {
 }
 
 // ============================================================================
-// 4. Background Song (GitHub ekata dapu MP3 eka)
+// 6. Calm Background Audio (./song.mp3 + Web Audio Gentle Melody Fallback)
+//    Zero song title shown anywhere in UI.
 // ============================================================================
-// Song eka index.html thiyena thanama thiyenna one
-const SONG_URL = './song.mp3';
-
-function initBackgroundSong() {
-  const song = new Audio(SONG_URL);
-  song.loop = true;
-  song.preload = 'auto';
-
+function initBackgroundAudio() {
   const widget = $('#right-audio-widget');
   const btn = $('#audio-mute-btn');
   const slider = $('#audio-volume-slider');
   const pct = $('#audio-volume-pct');
+  const iconOff = $('#icon-sound-off');
+  const iconOn = $('#icon-sound-on');
 
-  let volume = 0.3;
+  const song = new Audio(SONG_URL);
+  song.loop = true;
+  song.preload = 'auto';
+
+  let volume = slider ? Math.max(0, Math.min(1, Number(slider.value) / 100)) : 0.3;
+  let lastAudibleVolume = volume > 0 ? volume : 0.3;
   let userStopped = false;
-  let ctx = null;
-  let gain = null;
+  let useSynthFallback = false;
+  let isPlaying = false;
+
+  let audioCtx = null;
+  let masterGain = null;
+  let mediaSourceAttached = false;
+  let synthTimer = null;
+  let synthStep = 0;
+
+  // Gentle 6/8 lyrical blossom-night instrumental phrase (no titles shown)
+  const melodyHz = [
+    392.0, 440.0, 493.88, 587.33, 523.25, 493.88,
+    440.0, 392.0, 329.63, 392.0, 440.0, 392.0,
+    493.88, 523.25, 587.33, 659.25, 587.33, 523.25,
+    493.88, 440.0, 392.0, 329.63, 293.66, 392.0,
+  ];
+  const bassHz = [
+    196.0, null, null, 246.94, null, null,
+    220.0, null, null, 196.0, null, null,
+    164.81, null, null, 261.63, null, null,
+    246.94, null, null, 196.0, null, null,
+  ];
+
+  const ensureAudioContext = () => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtx) {
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      } catch {
+        // Ignore unsupported audioSession
+      }
+      audioCtx = new AudioCtx();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = volume;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  };
+
+  const isIosLike = () =>
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+
+  const attachMediaGainIfNeeded = () => {
+    if (useSynthFallback || mediaSourceAttached || !isIosLike() || location.protocol === 'file:') {
+      return;
+    }
+    const ctx = ensureAudioContext();
+    if (!ctx || !masterGain) return;
+    try {
+      const source = ctx.createMediaElementSource(song);
+      source.connect(masterGain);
+      mediaSourceAttached = true;
+      song.volume = 1;
+    } catch {
+      mediaSourceAttached = false;
+    }
+  };
 
   const applyVolume = () => {
-    if (gain) {
-      gain.gain.value = volume;
-      song.volume = 1;
-    } else {
+    const effective = isPlaying ? volume : 0;
+    if (masterGain && audioCtx) {
+      masterGain.gain.setTargetAtTime(effective, audioCtx.currentTime, 0.04);
+    }
+    if (!mediaSourceAttached) {
       song.volume = volume;
     }
   };
 
-  // iPhone wala audio.volume wada karanne na, e nisa Web Audio gain eka use karanawa
-  const connectGain = () => {
-    // audio.volume wada karana devices (Android, computer) walata Web Audio ona na
-    const probe = new Audio();
-    probe.volume = 0.5;
-    if (probe.volume === 0.5 && !/iPad|iPhone|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) return;
-    if (location.protocol === 'file:') return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!ctx) {
-      // iPhone silent switch eka on unath song eka ahenna
-      if (navigator.audioSession) navigator.audioSession.type = 'playback';
-      ctx = new AudioCtx();
-      gain = ctx.createGain();
-      ctx.createMediaElementSource(song).connect(gain);
-      gain.connect(ctx.destination);
-      applyVolume();
+  const scheduleSynthVoice = (freq, durationSec, type, gainLevel) => {
+    if (!audioCtx || !masterGain || !freq) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const env = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1600, now);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.exponentialRampToValueAtTime(gainLevel, now + 0.04);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+    osc.connect(filter);
+    filter.connect(env);
+    env.connect(masterGain);
+
+    osc.start(now);
+    osc.stop(now + durationSec + 0.05);
+  };
+
+  const startSynthLoop = () => {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    if (synthTimer) window.clearInterval(synthTimer);
+    isPlaying = true;
+    applyVolume();
+    syncUI();
+
+    const tick = () => {
+      if (!isPlaying || volume <= 0) return;
+      const idx = synthStep % melodyHz.length;
+      scheduleSynthVoice(melodyHz[idx], 0.85, 'sine', 0.22);
+      if (bassHz[idx]) {
+        scheduleSynthVoice(bassHz[idx], 1.65, 'triangle', 0.14);
+      }
+      synthStep += 1;
+    };
+
+    tick();
+    synthTimer = window.setInterval(tick, 480);
+  };
+
+  const stopSynthLoop = () => {
+    if (synthTimer) {
+      window.clearInterval(synthTimer);
+      synthTimer = null;
     }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
   };
 
   const syncUI = () => {
-    const playing = !song.paused;
-    const shown = playing ? Math.round(volume * 100) : 0;
-    widget?.classList.toggle('is-playing', playing);
-    btn?.setAttribute('aria-pressed', String(playing));
-    btn?.setAttribute('aria-label', playing ? 'Stop background song' : 'Play background song');
-    $('#icon-sound-off')?.toggleAttribute('hidden', playing);
-    $('#icon-sound-on')?.toggleAttribute('hidden', !playing);
+    const active = isPlaying && volume > 0;
+    const sliderPct = Math.round(volume * 100);
+    const shownPct = active ? sliderPct : 0;
+
+    widget?.classList.toggle('is-playing', active);
+    btn?.setAttribute('aria-pressed', String(active));
+    btn?.setAttribute('aria-label', active ? 'Mute calm background audio' : 'Play calm background audio');
+    iconOff?.toggleAttribute('hidden', active);
+    iconOn?.toggleAttribute('hidden', !active);
+
     if (slider) {
-      slider.value = String(Math.round(volume * 100));
-      slider.style.setProperty('--vol-fill', `${Math.round(volume * 100)}%`);
+      slider.value = String(sliderPct);
+      slider.style.setProperty('--vol-fill', `${sliderPct}%`);
     }
-    if (pct) pct.textContent = `${shown}%`;
-  };
-
-  const play = () => song.play().catch(() => {});
-
-  // Palaweni click/tap/key eken song eka patan gannawa
-  const events = ['click', 'touchend', 'keydown'];
-  const unlock = (e) => {
-    if (e.target?.closest?.('#audio-mute-btn')) return;
-    if (!userStopped) {
-      connectGain();
-      play();
+    if (pct) {
+      pct.textContent = `${shownPct}%`;
     }
   };
-  events.forEach((e) => document.addEventListener(e, unlock, { passive: true }));
+
+  const stopPlayback = () => {
+    isPlaying = false;
+    song.pause();
+    stopSynthLoop();
+    applyVolume();
+    syncUI();
+  };
+
+  const startPlayback = async () => {
+    if (volume <= 0) {
+      volume = lastAudibleVolume;
+    }
+
+    if (useSynthFallback) {
+      startSynthLoop();
+      return true;
+    }
+
+    attachMediaGainIfNeeded();
+    applyVolume();
+
+    try {
+      await song.play();
+      isPlaying = true;
+      syncUI();
+      return true;
+    } catch (err) {
+      // Only switch permanently to synth fallback on source/codec error, not initial autoplay block
+      if (song.error) {
+        useSynthFallback = true;
+        startSynthLoop();
+        return true;
+      }
+      if (err && err.name !== 'NotAllowedError') {
+        useSynthFallback = true;
+        startSynthLoop();
+        return true;
+      }
+      isPlaying = false;
+      syncUI();
+      return false;
+    }
+  };
+
+  song.addEventListener('error', () => {
+    useSynthFallback = true;
+    if (!userStopped && isPlaying) {
+      startSynthLoop();
+    }
+  });
+
+  song.addEventListener('play', () => {
+    isPlaying = true;
+    syncUI();
+  });
+
+  song.addEventListener('pause', () => {
+    if (!useSynthFallback) {
+      isPlaying = false;
+      syncUI();
+    }
+  });
+
+  const unlockEvents = ['click', 'touchend', 'keydown'];
+  const cleanupUnlock = () => {
+    unlockEvents.forEach((evt) => document.removeEventListener(evt, handleUnlock));
+  };
+
+  async function handleUnlock(e) {
+    if (e.target?.closest?.('#audio-mute-btn') || e.target?.closest?.('#audio-volume-slider')) {
+      return;
+    }
+    if (userStopped) {
+      cleanupUnlock();
+      return;
+    }
+    const ok = await startPlayback();
+    if (ok) {
+      cleanupUnlock();
+    }
+  }
+
+  unlockEvents.forEach((evt) => document.addEventListener(evt, handleUnlock, { passive: true }));
 
   btn?.addEventListener('click', () => {
-    connectGain();
-    userStopped = !song.paused;
-    if (userStopped) song.pause();
-    else play();
+    if (isPlaying && volume > 0) {
+      userStopped = true;
+      stopPlayback();
+    } else {
+      userStopped = false;
+      if (useSynthFallback) ensureAudioContext();
+      startPlayback();
+    }
   });
 
   slider?.addEventListener('input', () => {
-    volume = Number(slider.value) / 100;
+    const next = Math.max(0, Math.min(1, Number(slider.value) / 100));
+    volume = next;
+    if (next > 0) {
+      lastAudibleVolume = next;
+      userStopped = false;
+      if (!isPlaying) {
+        startPlayback();
+        return;
+      }
+    } else {
+      userStopped = true;
+      stopPlayback();
+      return;
+    }
     applyVolume();
     syncUI();
   });
 
-  song.addEventListener('play', syncUI);
-  song.addEventListener('pause', syncUI);
-
-  applyVolume();
+  // Sync slider fill immediately even before playback starts
   syncUI();
-  play();
+  startPlayback();
 }
 
 // ============================================================================
-// 5. Continuous Automatic Theme Cycling
+// 7. Continuous Automatic Theme Cycling
 // ============================================================================
 function initContinuousThemeCycle(onThemeChange) {
   let index = 0;
@@ -271,7 +593,7 @@ function initContinuousThemeCycle(onThemeChange) {
     }
   };
 
-  setInterval(() => {
+  window.setInterval(() => {
     applyTheme(index + 1);
   }, 6500);
 
@@ -279,8 +601,7 @@ function initContinuousThemeCycle(onThemeChange) {
 }
 
 // ============================================================================
-// 6. Scroll-Aware Automated Live Multiplayer Cursors & Auto Line Updates
-//    Tracks window.scrollY & visible viewport; strictly non-editable by user
+// 8. Scroll-Aware Live Cursors (Safe DOM APIs, Zero innerHTML)
 // ============================================================================
 class ScrollAwareLiveCursorsEngine {
   constructor() {
@@ -292,9 +613,9 @@ class ScrollAwareLiveCursorsEngine {
     this.cursorStates = new Map();
     this.variationIndexMap = new Map();
     this.scrollFollowTimer = null;
+    this.rafPending = false;
     this.step = 0;
 
-    // Live rotating captions & status variations across every section
     this.liveVariations = {
       'hero.liveLine': [
         'Sakura Twilight atmosphere flowing live',
@@ -337,42 +658,14 @@ class ScrollAwareLiveCursorsEngine {
         '"Meke normal reaction eka saha friction force eka hadana lesi widiya kiyala denna."',
         '"2024 A/L Physics paper eke me MCQ eka step-by-step explain karanna."',
       ],
-      'suite.card1Meta': [
-        'Again · Hard · Good · Easy',
-        'Next review: 10m · 1d · 4d',
-      ],
-      'suite.card2Meta': [
-        'Daily Blocks · Exam Countdowns',
-        'A/L & O/L Exam Timelines',
-      ],
-      'suite.card3Meta': [
-        'Zero Harsh Loops · Offline Ready',
-        'Rain · Stream · Chimes · Breeze',
-      ],
-      'files.cat1Cue': [
-        '2024 A/L Physics · Marking Schemes',
-        '2023 O/L Science · Sinhala & English',
-      ],
-      'files.cat2Cue': [
-        'Provincial & Target Mock Sets',
-        'Western Province Term Model Papers',
-      ],
-      'files.cat3Cue': [
-        'Offline PDFs · AI Tutor Context',
-        'Organic Chemistry & Formula Tutes',
-      ],
-      'release.tag': [
-        'v1.0.0 · Stable',
-        'v1.0.0 · Android APK Ready',
-      ],
-      'creator.badge': [
-        'xCHAMi STUDIO',
-        'Combined Maths · Physics · ICT',
-      ],
-      'donate.status': [
-        'xCHAMi STUDIO Fund',
-        'Support Student Releases',
-      ],
+      'suite.card1Meta': ['Again · Hard · Good · Easy', 'Next review: 10m · 1d · 4d'],
+      'suite.card2Meta': ['Daily Blocks · Exam Countdowns', 'A/L & O/L Exam Timelines'],
+      'suite.card3Meta': ['Zero Harsh Loops · Offline Ready', 'Rain · Stream · Chimes · Breeze'],
+      'files.cat1Cue': ['2024 A/L Physics · Marking Schemes', '2023 O/L Science · Sinhala & English'],
+      'files.cat2Cue': ['Provincial & Target Mock Sets', 'Western Province Term Model Papers'],
+      'files.cat3Cue': ['Offline PDFs · AI Tutor Context', 'Organic Chemistry & Formula Tutes'],
+      'creator.badge': ['xCHAMi STUDIO', 'Combined Maths · Physics · ICT'],
+      'donate.status': ['xCHAMi STUDIO Fund', 'Support Student Releases'],
     };
   }
 
@@ -388,7 +681,6 @@ class ScrollAwareLiveCursorsEngine {
 
     if (inView.length > 0) return inView;
 
-    // Fallback: pick targets closest to current viewport center
     const viewportCenterDocY = window.scrollY + vh * 0.5;
     return allTargets
       .map((el) => {
@@ -422,12 +714,11 @@ class ScrollAwareLiveCursorsEngine {
     const visibleTargets = this.getVisibleLiveTargets();
     if (visibleTargets.length === 0) return;
 
-    this.step++;
+    this.step += 1;
     const activePeer = this.peers[this.step % this.peers.length];
     const targetEl = visibleTargets[this.step % visibleTargets.length];
     const targetId = targetEl.dataset.liveId;
 
-    // Keep secondary peers gently positioned on other visible targets in the current viewport
     this.peers.forEach((peer, idx) => {
       const peerTarget = visibleTargets[(this.step + idx) % visibleTargets.length];
       if (!peerTarget) return;
@@ -435,15 +726,13 @@ class ScrollAwareLiveCursorsEngine {
       this.positionPeerOnElement(peer, peerTarget, isPrimary ? 'Updating' : 'Reviewing');
     });
 
-    // Update a visible live line if it has rotating variations
     if (triggerLineUpdate) {
       const updatableVisible = visibleTargets.filter(
         (el) => this.liveVariations[el.dataset.liveId]
       );
-      const chosenEl =
-        this.liveVariations[targetId]
-          ? targetEl
-          : updatableVisible[this.step % Math.max(1, updatableVisible.length)];
+      const chosenEl = this.liveVariations[targetId]
+        ? targetEl
+        : updatableVisible[this.step % Math.max(1, updatableVisible.length)];
 
       if (chosenEl) {
         const id = chosenEl.dataset.liveId;
@@ -452,41 +741,81 @@ class ScrollAwareLiveCursorsEngine {
           const nextIdx = ((this.variationIndexMap.get(id) ?? 0) + 1) % list.length;
           this.variationIndexMap.set(id, nextIdx);
           chosenEl.textContent = list[nextIdx];
-          chosenEl.classList.remove('live-line-updated');
-          void chosenEl.offsetWidth;
-          chosenEl.classList.add('live-line-updated');
+          triggerFlashClass(chosenEl, 'live-line-updated');
           this.positionPeerOnElement(activePeer, chosenEl, 'Updated');
         }
       }
     }
 
-    this.render();
+    this.scheduleRender();
   }
 
   followUserScroll() {
     const visibleTargets = this.getVisibleLiveTargets();
     if (visibleTargets.length === 0) return;
 
-    // Immediately bring all multiplayer cursors smoothly into the user's current scroll viewport
     this.peers.forEach((peer, idx) => {
       const el = visibleTargets[idx % visibleTargets.length];
       if (el) {
         this.positionPeerOnElement(peer, el, idx === 0 ? 'Following' : 'Reading');
       }
     });
-    this.render();
+    this.scheduleRender();
+  }
+
+  scheduleRender() {
+    if (this.rafPending) return;
+    this.rafPending = true;
+    window.requestAnimationFrame(() => {
+      this.rafPending = false;
+      this.render();
+    });
+  }
+
+  createCursorElement(user) {
+    const cursorEl = document.createElement('div');
+    cursorEl.id = `cursor-${user.id}`;
+    cursorEl.className = 'remote-cursor';
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'remote-cursor-arrow');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', 'M4 3L20 11.5L12.5 13.8L9.5 21L4 3Z');
+    path.setAttribute('fill', user.color);
+    path.setAttribute('stroke', '#090512');
+    path.setAttribute('stroke-width', '1.5');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path);
+
+    const tag = document.createElement('div');
+    tag.className = 'remote-cursor-tag';
+    tag.style.background = user.color;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'remote-cursor-name';
+    nameSpan.textContent = user.name;
+
+    const actionSpan = document.createElement('span');
+    actionSpan.className = 'remote-cursor-action';
+
+    tag.append(nameSpan, actionSpan);
+    cursorEl.append(svg, tag);
+    return cursorEl;
   }
 
   init() {
     this.followUserScroll();
 
-    // Update viewport positions seamlessly while scrolling & retarget cursors onto newly scrolled-into cards
     window.addEventListener(
       'scroll',
       () => {
-        this.render();
-        clearTimeout(this.scrollFollowTimer);
-        this.scrollFollowTimer = setTimeout(() => {
+        this.scheduleRender();
+        window.clearTimeout(this.scrollFollowTimer);
+        this.scrollFollowTimer = window.setTimeout(() => {
           this.followUserScroll();
         }, 140);
       },
@@ -498,18 +827,16 @@ class ScrollAwareLiveCursorsEngine {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
-    setInterval(() => {
+    window.setInterval(() => {
       this.advanceVisibleTargets(true);
-    }, 2400);
+    }, 2600);
   }
 
   updateLiveLineFromTheme(theme) {
     const el = $('[data-live-id="hero.liveLine"]');
     if (!el) return;
     el.textContent = `${theme.label} atmosphere flowing live`;
-    el.classList.remove('live-line-updated');
-    void el.offsetWidth;
-    el.classList.add('live-line-updated');
+    triggerFlashClass(el, 'live-line-updated');
   }
 
   render() {
@@ -524,20 +851,9 @@ class ScrollAwareLiveCursorsEngine {
     for (const [id, state] of this.cursorStates.entries()) {
       const { user, xRatio, docY, activeLiveId, actionLabel } = state;
 
-      let cursorEl = $(`#cursor-${CSS.escape(id)}`, layer);
+      let cursorEl = $(`#cursor-${cssEscape(id)}`, layer);
       if (!cursorEl) {
-        cursorEl = document.createElement('div');
-        cursorEl.id = `cursor-${id}`;
-        cursorEl.className = 'remote-cursor';
-        cursorEl.innerHTML = `
-          <svg class="remote-cursor-arrow" viewBox="0 0 24 24" fill="none">
-            <path d="M4 3L20 11.5L12.5 13.8L9.5 21L4 3Z" fill="${user.color}" stroke="#090512" stroke-width="1.5" stroke-linejoin="round"/>
-          </svg>
-          <div class="remote-cursor-tag" style="background:${user.color}">
-            <span class="remote-cursor-name">${escapeHtml(user.name)}</span>
-            <span class="remote-cursor-action"></span>
-          </div>
-        `;
+        cursorEl = this.createCursorElement(user);
         layer.appendChild(cursorEl);
       }
 
@@ -552,45 +868,628 @@ class ScrollAwareLiveCursorsEngine {
         actionEl.textContent = actionLabel ? `· ${actionLabel}` : '';
       }
 
-      let badgeEl = $(`#focus-badge-${CSS.escape(id)}`);
-      if (activeLiveId) {
-        const target = $(`[data-live-id="${CSS.escape(activeLiveId)}"]`);
-        if (target) {
-          target.setAttribute('data-remote-focus', id);
-          target.style.setProperty('--remote-color', user.color);
-          const rect = target.getBoundingClientRect();
-          if (rect.top > 66 && rect.top < window.innerHeight - 24) {
-            if (!badgeEl) {
-              badgeEl = document.createElement('div');
-              badgeEl.id = `focus-badge-${id}`;
-              badgeEl.className = 'remote-focus-badge';
-              document.body.appendChild(badgeEl);
-            }
-            badgeEl.style.background = user.color;
-            badgeEl.style.top = `${Math.max(66, rect.top - 24)}px`;
-            badgeEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 200, rect.left))}px`;
-            badgeEl.textContent = `${user.name} · ${target.dataset.liveLabel || 'Live'}`;
-          } else if (badgeEl) {
-            badgeEl.remove();
+      let badgeEl = $(`#focus-badge-${cssEscape(id)}`);
+      const target = activeLiveId
+        ? $(`[data-live-id="${cssEscape(activeLiveId)}"]`)
+        : null;
+
+      if (target) {
+        target.setAttribute('data-remote-focus', id);
+        target.style.setProperty('--remote-color', user.color);
+        const rect = target.getBoundingClientRect();
+        if (rect.top > 66 && rect.top < window.innerHeight - 24) {
+          if (!badgeEl) {
+            badgeEl = document.createElement('div');
+            badgeEl.id = `focus-badge-${id}`;
+            badgeEl.className = 'remote-focus-badge';
+            document.body.appendChild(badgeEl);
           }
+          badgeEl.style.background = user.color;
+          badgeEl.style.top = `${Math.max(66, rect.top - 24)}px`;
+          badgeEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 200, rect.left))}px`;
+          badgeEl.textContent = `${user.name} · ${target.dataset.liveLabel || 'Live'}`;
+        } else {
+          badgeEl?.remove();
         }
-      } else if (badgeEl) {
-        badgeEl.remove();
+      } else {
+        badgeEl?.remove();
       }
     }
   }
 }
 
 // ============================================================================
-// 7. Bootstrap Application
+// 9. Public Catalog Hydration (Safe Defaults + Live Firestore Sync)
+// ============================================================================
+const appCatalog = new Map(
+  Object.entries(DEFAULT_CATALOG).map(([key, val]) => [key, structuredClone(val)])
+);
+
+function renderPublicCatalog() {
+  const primary = appCatalog.get(DEFAULT_APP_ID) || DEFAULT_CATALOG[DEFAULT_APP_ID];
+  const safeApkUrl = sanitizeHttpUrl(primary.downloadUrl, DEFAULT_APK_URL);
+  const versionName = primary.versionName || '1.0.0';
+
+  $$('[data-apk-link]').forEach((anchor) => {
+    anchor.setAttribute('href', safeApkUrl);
+  });
+
+  const urlDisplay = $('#apk-url-display');
+  if (urlDisplay) urlDisplay.textContent = safeApkUrl;
+
+  const kicker = $('#hero-version-kicker');
+  if (kicker) {
+    kicker.textContent = `v${versionName} · ${primary.platform || 'Android Release'} · Presented by ${primary.studioName || 'xCHAMi STUDIO'}`;
+  }
+
+  const releaseTag = $('#release-tag-badge');
+  if (releaseTag) {
+    releaseTag.textContent = primary.forceUpdate
+      ? `v${versionName} · Required Update`
+      : `v${versionName} · Stable`;
+  }
+
+  const changelogSummary = $('#live-changelog-summary');
+  if (changelogSummary) {
+    const notes = (primary.changelog || '').trim();
+    if (notes && notes !== DEFAULT_CATALOG[DEFAULT_APP_ID].changelog) {
+      changelogSummary.textContent = notes;
+      changelogSummary.classList.remove('hidden');
+      changelogSummary.hidden = false;
+    } else {
+      changelogSummary.textContent = '';
+      changelogSummary.classList.add('hidden');
+      changelogSummary.hidden = true;
+    }
+  }
+
+  const bannerWrap = $('#live-banner-wrap');
+  const banner = $('#live-banner');
+  const bannerBadge = $('#live-banner-badge');
+  const bannerText = $('#live-banner-text');
+
+  if (bannerWrap && banner && bannerBadge && bannerText) {
+    if (primary.maintenanceMode && primary.maintenanceMessage?.trim()) {
+      banner.classList.add('is-maintenance');
+      bannerBadge.textContent = 'MAINTENANCE';
+      bannerText.textContent = primary.maintenanceMessage.trim();
+      bannerWrap.classList.remove('hidden');
+      bannerWrap.hidden = false;
+    } else if (primary.announcementActive && primary.announcementText?.trim()) {
+      banner.classList.remove('is-maintenance');
+      bannerBadge.textContent = 'UPDATE';
+      bannerText.textContent = primary.announcementText.trim();
+      bannerWrap.classList.remove('hidden');
+      bannerWrap.hidden = false;
+    } else {
+      banner.classList.remove('is-maintenance');
+      bannerText.textContent = '';
+      bannerWrap.classList.add('hidden');
+      bannerWrap.hidden = true;
+    }
+  }
+}
+
+// ============================================================================
+// 10. Firebase Auth + Hidden Studio Admin Panel (chamiduharshana613@gmail.com)
+// ============================================================================
+async function resolveFirebaseInit() {
+  try {
+    const overrideRaw = window.localStorage.getItem(STORAGE_FB_CONFIG_KEY);
+    if (overrideRaw) {
+      const parsed = JSON.parse(overrideRaw);
+      if (parsed && parsed.apiKey && parsed.projectId) {
+        return {
+          config: parsed,
+          databaseId: window.localStorage.getItem(STORAGE_FB_DB_KEY) || DEFAULT_FIRESTORE_DB_ID,
+        };
+      }
+    }
+  } catch {
+    // Ignore malformed local override
+  }
+
+  try {
+    const response = await fetch('/__/firebase/init.json', { cache: 'no-store' });
+    if (response.ok) {
+      const config = await response.json();
+      if (config && config.apiKey && config.projectId) {
+        return {
+          config,
+          databaseId: window.localStorage.getItem(STORAGE_FB_DB_KEY) || DEFAULT_FIRESTORE_DB_ID,
+        };
+      }
+    }
+  } catch {
+    // Offline or non-Firebase-Hosting host (e.g. GitHub Pages before manual override)
+  }
+
+  return null;
+}
+
+function initAuthAndControlLayer() {
+  const loginModal = $('#login-modal');
+  const openLoginBtn = $('#open-login-btn');
+  const footerLoginBtn = $('#footer-login-btn');
+  const closeLoginBtn = $('#close-login-btn');
+  const loginBackdrop = $('#login-modal-backdrop');
+  const loginForm = $('#site-login-form');
+  const loginEmailInput = $('#login-email-input');
+  const loginPasswordInput = $('#login-password-input');
+  const loginSubmitBtn = $('#login-submit-btn');
+  const siteLogoutBtn = $('#site-logout-btn');
+  const accountStatusText = $('#account-status-text');
+
+  const overrideForm = $('#firebase-override-form');
+  const fbDbInput = $('#fb-db-id-input');
+  const fbJsonInput = $('#fb-json-config-input');
+  const fbClearBtn = $('#fb-clear-config-btn');
+
+  // Strictly hidden Admin elements
+  const adminTriggerBtn = $('#open-admin-drawer-btn');
+  const adminPanel = $('#admin-panel');
+  const adminBackdrop = $('#admin-panel-backdrop');
+  const closeAdminBtn = $('#close-admin-btn');
+  const adminSignOutBtn = $('#admin-signout-btn');
+  const adminSelector = $('#admin-app-selector');
+  const adminNewAppIdInput = $('#admin-new-app-id');
+  const adminAddAppBtn = $('#admin-add-app-btn');
+  const adminAppForm = $('#admin-app-form');
+  const adminDeleteBtn = $('#admin-delete-app-btn');
+
+  let fbContext = null;
+  let currentUser = null;
+  let selectedAppId = DEFAULT_APP_ID;
+  let unsubApps = null;
+
+  const setHiddenState = (el, shouldHide) => {
+    if (!el) return;
+    el.classList.toggle('hidden', shouldHide);
+    el.hidden = shouldHide;
+    el.setAttribute('aria-hidden', String(shouldHide));
+  };
+
+  const lockAdminUi = () => {
+    setHiddenState(adminTriggerBtn, true);
+    setHiddenState(adminPanel, true);
+    if (adminSelector) adminSelector.replaceChildren();
+    adminAppForm?.reset();
+  };
+
+  const unlockAdminUi = () => {
+    if (!isAuthorizedAdmin(currentUser)) {
+      lockAdminUi();
+      return;
+    }
+    setHiddenState(adminTriggerBtn, false);
+    populateAdminSelector();
+  };
+
+  const openLoginModal = () => {
+    setHiddenState(loginModal, false);
+    loginEmailInput?.focus();
+  };
+
+  const closeLoginModal = () => {
+    setHiddenState(loginModal, true);
+  };
+
+  const openAdminPanel = () => {
+    if (!isAuthorizedAdmin(currentUser)) {
+      lockAdminUi();
+      return;
+    }
+    populateAdminSelector();
+    loadAppIntoAdminForm(selectedAppId);
+    setHiddenState(adminPanel, false);
+  };
+
+  const closeAdminPanel = () => {
+    setHiddenState(adminPanel, true);
+  };
+
+  function populateAdminSelector() {
+    if (!adminSelector || !isAuthorizedAdmin(currentUser)) return;
+    adminSelector.replaceChildren();
+    for (const appId of appCatalog.keys()) {
+      const opt = document.createElement('option');
+      opt.value = appId;
+      opt.textContent = `${appId} (${appCatalog.get(appId)?.appName || appId})`;
+      adminSelector.appendChild(opt);
+    }
+    if (!appCatalog.has(selectedAppId)) {
+      selectedAppId = DEFAULT_APP_ID;
+    }
+    adminSelector.value = selectedAppId;
+    loadAppIntoAdminForm(selectedAppId);
+  }
+
+  const setInputValue = (selector, value) => {
+    const el = $(selector);
+    if (el) el.value = value;
+  };
+
+  const setCheckboxChecked = (selector, checked) => {
+    const el = $(selector);
+    if (el) el.checked = Boolean(checked);
+  };
+
+  const getInputValue = (selector) => $(selector)?.value ?? '';
+  const isCheckboxChecked = (selector) => Boolean($(selector)?.checked);
+
+  function loadAppIntoAdminForm(appId) {
+    if (!isAuthorizedAdmin(currentUser)) return;
+    const item = appCatalog.get(appId) || DEFAULT_CATALOG[DEFAULT_APP_ID];
+    selectedAppId = appId;
+
+    setInputValue('#ctrl-app-name', item.appName || '');
+    setInputValue('#ctrl-platform', item.platform || 'Android 9.0+');
+    setInputValue('#ctrl-version-name', item.versionName || '1.0.0');
+    setInputValue('#ctrl-version-code', String(item.versionCode || 1));
+    setInputValue('#ctrl-tagline', item.tagline || '');
+    setInputValue('#ctrl-download-url', item.downloadUrl || '');
+    setInputValue('#ctrl-theme-preset', item.activeThemePreset || 'SAKURA_SUNSET');
+    setCheckboxChecked('#ctrl-force-update', item.forceUpdate);
+    setCheckboxChecked('#ctrl-maintenance-mode', item.maintenanceMode);
+    setCheckboxChecked('#ctrl-announcement-active', item.announcementActive);
+    setInputValue('#ctrl-maintenance-msg', item.maintenanceMessage || '');
+    setInputValue('#ctrl-announcement-text', item.announcementText || '');
+    setInputValue('#ctrl-changelog', item.changelog || '');
+    setInputValue('#ctrl-feature-flags', JSON.stringify(item.featureFlags || {}, null, 2));
+    setInputValue('#ctrl-remote-config', JSON.stringify(item.remoteConfig || {}, null, 2));
+
+    if (adminDeleteBtn) {
+      adminDeleteBtn.disabled = appId === DEFAULT_APP_ID;
+    }
+  }
+
+  const syncAccountUi = (user) => {
+    currentUser = user || null;
+    const signedIn = Boolean(currentUser);
+    const adminAllowed = isAuthorizedAdmin(currentUser);
+
+    if (accountStatusText) {
+      accountStatusText.textContent = signedIn
+        ? `Signed in as ${currentUser.email || 'user'}`
+        : fbContext
+          ? 'Not signed in'
+          : 'Offline showcase mode (connect Firebase below to sign in)';
+    }
+
+    if (openLoginBtn) {
+      openLoginBtn.textContent = signedIn ? 'Account' : 'Sign In';
+    }
+    if (footerLoginBtn) {
+      footerLoginBtn.textContent = signedIn ? 'Account' : 'Sign In';
+    }
+
+    setHiddenState(siteLogoutBtn, !signedIn);
+    if (loginSubmitBtn) {
+      loginSubmitBtn.disabled = signedIn;
+    }
+
+    if (adminAllowed) {
+      unlockAdminUi();
+    } else {
+      lockAdminUi();
+    }
+  };
+
+  // Hydrate optional saved Firebase overrides and start strictly locked
+  try {
+    const savedDbId = window.localStorage.getItem(STORAGE_FB_DB_KEY);
+    if (fbDbInput && savedDbId) fbDbInput.value = savedDbId;
+    const savedJson = window.localStorage.getItem(STORAGE_FB_CONFIG_KEY);
+    if (fbJsonInput && savedJson) fbJsonInput.value = savedJson;
+  } catch {
+    // Ignore storage access restrictions
+  }
+  lockAdminUi();
+  syncAccountUi(null);
+
+  openLoginBtn?.addEventListener('click', openLoginModal);
+  footerLoginBtn?.addEventListener('click', openLoginModal);
+  closeLoginBtn?.addEventListener('click', closeLoginModal);
+  loginBackdrop?.addEventListener('click', closeLoginModal);
+
+  adminTriggerBtn?.addEventListener('click', openAdminPanel);
+  closeAdminBtn?.addEventListener('click', closeAdminPanel);
+  adminBackdrop?.addEventListener('click', closeAdminPanel);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeLoginModal();
+      closeAdminPanel();
+    }
+  });
+
+  async function handleSignOut() {
+    if (!fbContext) return;
+    try {
+      await fbContext.signOut(fbContext.auth);
+      lockAdminUi();
+      showToast('Signed out.');
+    } catch {
+      showToast('Could not sign out cleanly.', 'error');
+    }
+  }
+
+  siteLogoutBtn?.addEventListener('click', handleSignOut);
+  adminSignOutBtn?.addEventListener('click', handleSignOut);
+
+  loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!fbContext) {
+      showToast('Connect Firebase Hosting or paste your Web SDK JSON first.', 'error');
+      return;
+    }
+
+    const email = loginEmailInput?.value?.trim() || '';
+    const password = loginPasswordInput?.value || '';
+    if (!email || !password) return;
+
+    try {
+      if (loginSubmitBtn) loginSubmitBtn.disabled = true;
+      const cred = await fbContext.signInWithEmailAndPassword(fbContext.auth, email, password);
+      if (loginPasswordInput) loginPasswordInput.value = '';
+      closeLoginModal();
+
+      if (isAuthorizedAdmin(cred.user)) {
+        showToast('Welcome back. Studio Panel unlocked.');
+      } else {
+        showToast('Signed in.');
+      }
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        showToast('Invalid email or password.', 'error');
+      } else {
+        showToast('Sign-in failed. Check Firebase Authentication settings.', 'error');
+      }
+    } finally {
+      if (loginSubmitBtn && !currentUser) loginSubmitBtn.disabled = false;
+    }
+  });
+
+  overrideForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dbId = fbDbInput?.value?.trim() || DEFAULT_FIRESTORE_DB_ID;
+    const rawJson = fbJsonInput?.value?.trim() || '';
+    try {
+      if (rawJson) {
+        const parsed = JSON.parse(rawJson);
+        if (!parsed.apiKey || !parsed.projectId) {
+          throw new Error('Missing apiKey or projectId');
+        }
+        window.localStorage.setItem(STORAGE_FB_CONFIG_KEY, JSON.stringify(parsed));
+      }
+      window.localStorage.setItem(STORAGE_FB_DB_KEY, dbId);
+      showToast('Firebase settings saved. Connecting...');
+      await connectFirebase();
+    } catch {
+      showToast('Invalid Firebase Web SDK JSON.', 'error');
+    }
+  });
+
+  fbClearBtn?.addEventListener('click', async () => {
+    window.localStorage.removeItem(STORAGE_FB_CONFIG_KEY);
+    window.localStorage.removeItem(STORAGE_FB_DB_KEY);
+    if (fbJsonInput) fbJsonInput.value = '';
+    if (fbDbInput) fbDbInput.value = DEFAULT_FIRESTORE_DB_ID;
+    showToast('Local Firebase override cleared.');
+    await connectFirebase();
+  });
+
+  adminSelector?.addEventListener('change', () => {
+    if (!isAuthorizedAdmin(currentUser)) return;
+    loadAppIntoAdminForm(adminSelector.value);
+  });
+
+  adminAddAppBtn?.addEventListener('click', () => {
+    if (!isAuthorizedAdmin(currentUser)) {
+      lockAdminUi();
+      return;
+    }
+    const newId = adminNewAppIdInput?.value?.trim() || '';
+    if (!isValidDocId(newId)) {
+      showToast('App ID must be 2-80 chars using letters, numbers, _ or -.', 'error');
+      return;
+    }
+    if (!appCatalog.has(newId)) {
+      appCatalog.set(newId, {
+        ...structuredClone(DEFAULT_CATALOG[DEFAULT_APP_ID]),
+        appId: newId,
+        appName: newId,
+        downloadUrl: '',
+        changelog: '',
+      });
+    }
+    if (adminNewAppIdInput) adminNewAppIdInput.value = '';
+    selectedAppId = newId;
+    populateAdminSelector();
+    loadAppIntoAdminForm(newId);
+  });
+
+  adminAppForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!fbContext || !isAuthorizedAdmin(currentUser)) {
+      lockAdminUi();
+      showToast('Authorized studio session required.', 'error');
+      return;
+    }
+
+    const appId = selectedAppId;
+    if (!isValidDocId(appId)) {
+      showToast('Invalid appId.', 'error');
+      return;
+    }
+
+    const rawUrl = getInputValue('#ctrl-download-url').trim();
+    const safeUrl = rawUrl === '' ? '' : sanitizeHttpUrl(rawUrl, null);
+    if (safeUrl === null) {
+      showToast('Download URL must start with https:// or http://.', 'error');
+      return;
+    }
+
+    let featureFlags = {};
+    let remoteConfig = {};
+    try {
+      const ffText = getInputValue('#ctrl-feature-flags').trim();
+      featureFlags = ffText ? JSON.parse(ffText) : {};
+      const rcText = getInputValue('#ctrl-remote-config').trim();
+      remoteConfig = rcText ? JSON.parse(rcText) : {};
+      if (typeof featureFlags !== 'object' || Array.isArray(featureFlags) || featureFlags === null) {
+        throw new Error('featureFlags');
+      }
+      if (typeof remoteConfig !== 'object' || Array.isArray(remoteConfig) || remoteConfig === null) {
+        throw new Error('remoteConfig');
+      }
+    } catch {
+      showToast('Feature Flags and Remote Config must be valid JSON objects.', 'error');
+      return;
+    }
+
+    const versionCode = Number.parseInt(getInputValue('#ctrl-version-code'), 10);
+    if (!Number.isInteger(versionCode) || versionCode < 1 || versionCode > 1000000) {
+      showToast('Version code must be an integer between 1 and 1,000,000.', 'error');
+      return;
+    }
+
+    const payload = {
+      appId,
+      appName: getInputValue('#ctrl-app-name').trim().slice(0, 80),
+      studioName: 'xCHAMi STUDIO',
+      platform: getInputValue('#ctrl-platform').trim().slice(0, 40) || 'Android 9.0+',
+      tagline: getInputValue('#ctrl-tagline').trim().slice(0, 200),
+      versionName: getInputValue('#ctrl-version-name').trim().slice(0, 40),
+      versionCode,
+      downloadUrl: safeUrl,
+      changelog: getInputValue('#ctrl-changelog').trim().slice(0, 2500),
+      forceUpdate: isCheckboxChecked('#ctrl-force-update'),
+      maintenanceMode: isCheckboxChecked('#ctrl-maintenance-mode'),
+      maintenanceMessage: getInputValue('#ctrl-maintenance-msg').trim().slice(0, 500),
+      announcementActive: isCheckboxChecked('#ctrl-announcement-active'),
+      announcementText: getInputValue('#ctrl-announcement-text').trim().slice(0, 500),
+      activeThemePreset: getInputValue('#ctrl-theme-preset') || 'SAKURA_SUNSET',
+      featureFlags,
+      remoteConfig,
+      updatedBy: currentUser.email,
+      updatedAt: fbContext.serverTimestamp(),
+    };
+
+    try {
+      const ref = fbContext.doc(fbContext.db, 'apps', appId);
+      await fbContext.setDoc(ref, payload);
+      appCatalog.set(appId, { ...payload, updatedAt: new Date() });
+      renderPublicCatalog();
+      showToast(`Published ${appId} live to Firebase.`);
+    } catch {
+      showToast(
+        'Publish blocked by Firestore rules. Ensure chamiduharshana613@gmail.com is verified or listed in /admins/{uid}.',
+        'error'
+      );
+    }
+  });
+
+  adminDeleteBtn?.addEventListener('click', async () => {
+    if (!fbContext || !isAuthorizedAdmin(currentUser)) {
+      lockAdminUi();
+      return;
+    }
+    if (selectedAppId === DEFAULT_APP_ID) {
+      showToast('Primary RainyFocus entry cannot be deleted.', 'error');
+      return;
+    }
+    try {
+      await fbContext.deleteDoc(fbContext.doc(fbContext.db, 'apps', selectedAppId));
+      appCatalog.delete(selectedAppId);
+      selectedAppId = DEFAULT_APP_ID;
+      populateAdminSelector();
+      showToast('App removed from registry.');
+    } catch {
+      showToast('Could not delete app entry.', 'error');
+    }
+  });
+
+  async function connectFirebase() {
+    if (typeof unsubApps === 'function') {
+      unsubApps();
+      unsubApps = null;
+    }
+
+    const resolved = await resolveFirebaseInit();
+    if (!resolved) {
+      fbContext = null;
+      syncAccountUi(null);
+      return;
+    }
+
+    try {
+      const [appMod, authMod, fsMod] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js'),
+      ]);
+
+      const appName = `rf-${resolved.config.projectId}-${resolved.databaseId}`;
+      const existing = appMod.getApps().find((a) => a.name === appName);
+      const firebaseApp = existing || appMod.initializeApp(resolved.config, appName);
+      const auth = authMod.getAuth(firebaseApp);
+      const db = fsMod.getFirestore(firebaseApp, resolved.databaseId);
+
+      fbContext = {
+        auth,
+        db,
+        signInWithEmailAndPassword: authMod.signInWithEmailAndPassword,
+        signOut: authMod.signOut,
+        doc: fsMod.doc,
+        setDoc: fsMod.setDoc,
+        deleteDoc: fsMod.deleteDoc,
+        serverTimestamp: fsMod.serverTimestamp,
+      };
+
+      authMod.onAuthStateChanged(auth, (user) => {
+        syncAccountUi(user);
+      });
+
+      const appsCol = fsMod.collection(db, 'apps');
+      unsubApps = fsMod.onSnapshot(
+        appsCol,
+        (snapshot) => {
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && isValidDocId(docSnap.id)) {
+              appCatalog.set(docSnap.id, { ...data, appId: docSnap.id });
+            }
+          });
+          renderPublicCatalog();
+          if (isAuthorizedAdmin(currentUser)) {
+            populateAdminSelector();
+          }
+        },
+        () => {
+          // Silent fallback to DEFAULT_CATALOG if rules/network prevent snapshot
+        }
+      );
+    } catch {
+      fbContext = null;
+      syncAccountUi(null);
+    }
+  }
+
+  connectFirebase();
+}
+
+// ============================================================================
+// 11. Bootstrap Application
 // ============================================================================
 function bootstrap() {
-  syncApkDownloadLinks();
+  initPreloader();
   syncDonateLinks();
+  renderPublicCatalog();
   initPagePhotoFallback();
   initSakuraPetals();
-
-  initBackgroundSong();
+  initBackgroundAudio();
 
   const liveCursors = new ScrollAwareLiveCursorsEngine();
   liveCursors.init();
@@ -598,6 +1497,8 @@ function bootstrap() {
   initContinuousThemeCycle((theme) => {
     liveCursors.updateLiveLineFromTheme(theme);
   });
+
+  initAuthAndControlLayer();
 }
 
 if (document.readyState === 'loading') {
