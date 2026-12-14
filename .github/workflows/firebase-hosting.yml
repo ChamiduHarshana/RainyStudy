@@ -1,0 +1,47 @@
+name: Deploy RainyFocus Website to Firebase Hosting
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "public/**"
+      - "firebase.json"
+      - ".firebaserc"
+      - ".github/workflows/firebase-hosting.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: firebase-hosting-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy-hosting:
+    name: Deploy public/ to Firebase Hosting
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify Service Account Secret
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "${FIREBASE_SA:-}" ]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT secret. Download a service account JSON from Firebase Console -> Project Settings -> Service accounts and save it in GitHub Secrets."
+            exit 1
+          fi
+
+      - name: Deploy to Firebase Hosting (Live Channel)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: my-project-1693741678304
+          channelId: live

@@ -10,7 +10,8 @@ Official Android repository, Firebase Hosting launch portal, and automated GitHu
 .
 ├── .github/
 │   └── workflows/
-│       └── android-build.yml   # Automated APK build & GitHub Release CI/CD
+│       ├── android-build.yml     # Automated APK build & GitHub Release CI/CD
+│       └── firebase-hosting.yml  # Auto-deploy public/ website to Firebase Hosting
 ├── app/                        # RainyFocus Android (Kotlin / Jetpack Compose) module
 ├── public/                     # Firebase Hosting launch & multi-app control website
 ├── gradle/                     # Gradle wrapper & version catalog
@@ -34,6 +35,7 @@ Go to **GitHub Repository → Settings → Secrets and variables → Actions →
 | Secret Name | Required? | Description |
 | :--- | :--- | :--- |
 | `FIREBASE_JSON` | Recommended | Full JSON contents (or Base64 string) of `app/google-services.json` from Firebase Console. |
+| `FIREBASE_SERVICE_ACCOUNT` | Required for Hosting Auto-Deploy | Service account JSON from **Firebase Console → Project Settings → Service accounts → Generate new private key**. |
 | `KEYSTORE_BASE64` | Optional (for signed release APK) | Base64-encoded `.jks` release keystore file. |
 | `KEYSTORE_PASSWORD` | Optional | Keystore store password. |
 | `KEY_ALIAS` | Optional | Key alias inside your `.jks` (defaults to `upload` if omitted). |
@@ -80,7 +82,15 @@ Once finished, open **Releases** in your GitHub repository to download `RainyFoc
 
 ---
 
-## 4. Connect the Built APK URL to Firebase Remote Control
+## 4. Auto-Deploy Website (`public/`) to Firebase Hosting (No PC CLI Needed)
+
+1. Open [Firebase Console](https://console.firebase.google.com/) → **Project Settings (⚙️) → Service accounts → Generate new private key** and download the `.json` file.
+2. Open that `.json` file, copy its full contents, and add it as a GitHub Repository Secret named **`FIREBASE_SERVICE_ACCOUNT`**.
+3. Push to `main` (or open **Actions → Deploy RainyFocus Website to Firebase Hosting → Run workflow**). Your site deploys live to `https://my-project-1693741678304.web.app`.
+
+---
+
+## 5. Connect the Built APK URL to Firebase Remote Control
 
 1. On your GitHub Release page, right-click the attached `.apk` asset and choose **Copy link address** (example: `https://github.com/<username>/<repo>/releases/download/v2.4.0/RainyFocus-v2-v2.4.0-release.apk`).
 2. Open the **RainyFocus Official Website** (`public/index.html`, hosted via `firebase deploy --only hosting`) and click **Control** (`Control Center`).
@@ -92,7 +102,7 @@ Once finished, open **Releases** in your GitHub repository to download `RainyFoc
 
 ---
 
-## 5. Creator & Support
+## 6. Creator & Support
 
 - **Studio:** xCHAMi STUDIO
 - **Developer:** Chamidu Harshana (A/L Science Stream — Combined Maths, Physics, and ICT)
